@@ -1,0 +1,211 @@
+import cors from '@fastify/cors';
+import websocket from '@fastify/websocket';
+import Fastify from 'fastify';
+import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { desc, eq } from 'drizzle-orm';
+import {
+  CommitSchema,
+  CreateProjectSchema,
+  CreateSessionSchema,
+  FileQuerySchema,
+  WsClientMessageSchema,
+  type WsServerMessage,
+} from '@haven/shared';
+import { DEV_USER_ID, ensureDevUser } from './auth/dev-user';
+import { config } from './config';
+import { createDb, schema, type Db } from './db/client';
+import { SessionManager } from './agent/session-manager';
+import { GitService } from './services/git';
+import { buildTree, readProjectFile } from './services/workspace';
+
+/**
+ * buildApp is separate from the listen() entry point so tests can spin the
+ * whole HTTP surface up in-process with an isolated database.
+ */
+export async function buildApp(opts: { db?: Db } = {}) {
+  const db = opts.db ?? createDb();
+  ensureDevUser(db);
+  const sessions = new SessionManager(db);
+
+  const app = Fastify({ logger: { level: 'info', redact: ['req.headers.authorization'] } });
+  await app.register(cors, { origin: true, credentials: true });
+  await app.register(websocket);
+
+  const getProject = (id: string) =>
+    db.select().from(schema.projects).where(eq(schema.projects.id, id)).get();
+
+  // ---- health (M0) ---------------------------------------------------------
+  app.get('/api/health', async () => ({ ok: true, name: 'haven', time: new Date().toISOString() }));
+
+  // ---- projects ------------------------------------------------------------
+  app.get('/api/projects', async () => {
+    return db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.userId, DEV_USER_ID))
+      .all();
+  });
+
+  app.post('/api/projects', async (req, reply) => {
+    const body = CreateProjectSchema.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.issues });
+    const abs = path.resolve(body.data.path);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) {
+      return reply.code(400).send({ error: `not a directory on this machine: ${abs}` });
+    }
+    const project = {
+      id: randomUUID(),
+      userId: DEV_USER_ID,
+      name: body.data.name,
+      path: abs,
+      lastOpenedAt: new Date().toISOString(),
+    };
+    db.insert(schema.projects).values(project).run();
+    return project;
+  });
+
+  // ---- workspace -------------------------------------------------------------
+  app.get('/api/projects/:id/tree', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const project = getProject(id);
+    if (!project) return reply.code(404).send({ error: 'project not found' });
+    db.update(schema.projects)
+      .set({ lastOpenedAt: new Date().toISOString() })
+      .where(eq(schema.projects.id, id))
+      .run();
+    return buildTree(project.path);
+  });
+
+  app.get('/api/projects/:id/file', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const project = getProject(id);
+    if (!project) return reply.code(404).send({ error: 'project not found' });
+    const q = FileQuerySchema.safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: q.error.issues });
+    try {
+      return { path: q.data.path, content: readProjectFile(project.path, q.data.path) };
+    } catch (err) {
+      return reply
+        .code(400)
+        .send({ error: err instanceof Error ? err.message : 'cannot read file' });
+    }
+  });
+
+  // ---- sessions --------------------------------------------------------------
+  app.post('/api/sessions', async (req, reply) => {
+    const body = CreateSessionSchema.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.issues });
+    if (!getProject(body.data.projectId)) {
+      return reply.code(404).send({ error: 'project not found' });
+    }
+    const session = {
+      id: randomUUID(),
+      userId: DEV_USER_ID,
+      projectId: body.data.projectId,
+      engine: body.data.engine,
+      modelId: body.data.modelId ?? config.defaultModel,
+      title: body.data.title ?? 'untitled',
+      status: 'idle' as const,
+      createdAt: new Date().toISOString(),
+    };
+    db.insert(schema.sessions).values(session).run();
+    return session;
+  });
+
+  app.get('/api/sessions/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const session = db
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, id))
+      .get();
+    if (!session) return reply.code(404).send({ error: 'session not found' });
+    const msgs = db
+      .select()
+      .from(schema.messages)
+      .where(eq(schema.messages.sessionId, id))
+      .orderBy(desc(schema.messages.createdAt))
+      .all()
+      .reverse()
+      .map((m) => ({ ...m, content: JSON.parse(m.content) }));
+    return { ...session, messages: msgs };
+  });
+
+  app.post('/api/sessions/:id/abort', async (req) => {
+    const { id } = req.params as { id: string };
+    return { aborted: sessions.abort(id) };
+  });
+
+  // ---- git ---------------------------------------------------------------------
+  app.get('/api/git/:projectId/status', async (req, reply) => {
+    const { projectId } = req.params as { projectId: string };
+    const project = getProject(projectId);
+    if (!project) return reply.code(404).send({ error: 'project not found' });
+    const git = new GitService(project.path);
+    if (!(await git.isRepo())) return reply.code(400).send({ error: 'not a git repository' });
+    return git.status();
+  });
+
+  app.get('/api/git/:projectId/diff', async (req, reply) => {
+    const { projectId } = req.params as { projectId: string };
+    const project = getProject(projectId);
+    if (!project) return reply.code(404).send({ error: 'project not found' });
+    return { diff: await new GitService(project.path).diff() };
+  });
+
+  app.post('/api/git/:projectId/push', async (req, reply) => {
+    const { projectId } = req.params as { projectId: string };
+    const project = getProject(projectId);
+    if (!project) return reply.code(404).send({ error: 'project not found' });
+    const body = CommitSchema.safeParse(req.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: body.error.issues });
+    try {
+      return await new GitService(project.path).pushAll(body.data.message);
+    } catch (err) {
+      return reply.code(500).send({ error: err instanceof Error ? err.message : 'push failed' });
+    }
+  });
+
+  // ---- WebSockets ---------------------------------------------------------------
+  // M0 smoke channel: echoes payloads straight back.
+  app.get('/ws/echo', { websocket: true }, (socket) => {
+    socket.on('message', (raw: Buffer) => {
+      socket.send(raw.toString());
+    });
+  });
+
+  // One WS channel per agent session (BLUEPRINT: WebSockets, not SSE —
+  // bidirectional so abort can travel up the same pipe mid-run).
+  app.get('/ws/sessions/:id', { websocket: true }, (socket, req) => {
+    const { id: sessionId } = req.params as { id: string };
+    const send = (msg: WsServerMessage) => {
+      if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
+    };
+
+    socket.on('message', async (raw: Buffer) => {
+      let parsed;
+      try {
+        parsed = WsClientMessageSchema.safeParse(JSON.parse(raw.toString()));
+      } catch {
+        return send({ type: 'error', message: 'invalid JSON' });
+      }
+      if (!parsed.success) {
+        return send({ type: 'error', message: 'invalid message shape' });
+      }
+      const msg = parsed.data;
+      if (msg.type === 'echo') return send({ type: 'echo', payload: msg.payload });
+      if (msg.type === 'abort') {
+        sessions.abort(sessionId);
+        return;
+      }
+      // msg.type === 'run' — stream the whole agent turn down this socket.
+      for await (const event of sessions.run(sessionId, msg.prompt)) {
+        send({ type: 'event', event });
+      }
+    });
+  });
+
+  return app;
+}

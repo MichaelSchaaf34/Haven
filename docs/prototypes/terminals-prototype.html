@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAVEN — Terminals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --iron-950: #0c0b09;
+  --iron-900: #121110;
+  --iron-850: #171614;
+  --iron-800: #1d1b18;
+  --iron-750: #24211d;
+  --iron-700: #2c2823;
+  --iron-600: #3d382f;
+  --iron-400: #6b6354;
+  --iron-300: #8f8674;
+  --iron-200: #b5ab96;
+  --iron-100: #e3dbc8;
+  --ember: #ff6b1a;
+  --ember-hot: #ffa04d;
+  --ember-dim: #a3430f;
+  --ember-glow: rgba(255, 107, 26, 0.14);
+  --steel-blue: #6ba4c8;
+  --moss: #8fb85c;
+  --warn: #e0b34c;
+  --mono: 'IBM Plex Mono', monospace;
+  --display: 'Chakra Petch', sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--iron-950);
+  color: var(--iron-200);
+  font-family: var(--mono);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+}
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  z-index: 999;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============ TOP BAR ============ */
+.topbar {
+  height: 52px;
+  background: linear-gradient(to bottom, var(--iron-850), var(--iron-900));
+  border-bottom: 1px solid var(--iron-700);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 18px;
+  flex-shrink: 0;
+  z-index: 50;
+}
+.logo {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.22em;
+  color: var(--iron-100);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  user-select: none;
+}
+.logo .spark {
+  width: 10px; height: 10px;
+  background: var(--ember);
+  clip-path: polygon(50% 0%, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0% 50%, 35% 35%);
+  animation: pulse 2.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 6px 1px var(--ember-glow); transform: scale(1); }
+  50% { box-shadow: 0 0 14px 4px rgba(255,107,26,.35); transform: scale(1.15); }
+}
+.view-tabs {
+  display: flex;
+  border: 1px solid var(--iron-600);
+  font-family: var(--display);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+.view-tabs span {
+  padding: 7px 16px;
+  color: var(--iron-400);
+  cursor: pointer;
+  transition: all .12s;
+}
+.view-tabs span:hover { color: var(--iron-100); }
+.view-tabs span.on { background: var(--ember-glow); color: var(--ember-hot); }
+.spacer { flex: 1; }
+.layout-presets { display: flex; gap: 6px; align-items: center; }
+.layout-presets .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--iron-400); margin-right: 4px; }
+.preset {
+  width: 30px; height: 24px;
+  border: 1px solid var(--iron-600);
+  background: var(--iron-800);
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  transition: all .12s;
+}
+.preset:hover { border-color: var(--ember-dim); }
+.preset.on { border-color: var(--ember); box-shadow: 0 0 10px var(--ember-glow); }
+.preset i { background: var(--iron-400); display: block; }
+.preset.on i { background: var(--ember-hot); }
+.p-1 { grid-template-columns: 1fr; }
+.p-2 { grid-template-columns: 1fr 1fr; }
+.p-3 { grid-template-columns: 1fr 1fr 1fr; }
+.new-term-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, var(--ember-dim), var(--ember));
+  border: none;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 9px 16px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.new-term-btn:hover { box-shadow: 0 0 20px rgba(255,107,26,.4); transform: translateY(-1px); }
+
+/* ============ WORKSPACE ============ */
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr); /* fallback — JS takes over */
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ============ TERMINAL ============ */
+.term {
+  background: var(--iron-900);
+  border: 1px solid var(--iron-700);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  transition: border-color .15s, box-shadow .15s, opacity .15s;
+  position: relative;
+}
+.term.maxed {
+  position: fixed;
+  inset: 62px 10px 10px 10px;
+  z-index: 60;
+  box-shadow: 0 24px 80px rgba(0,0,0,.7);
+  border-color: var(--ember-dim);
+}
+.term.drag-source { opacity: .25; border-style: dashed; border-color: var(--ember-dim); }
+.term.drop-before { box-shadow: inset 4px 0 0 var(--ember), 0 0 18px var(--ember-glow); border-color: var(--ember); }
+.term.drop-after { box-shadow: inset -4px 0 0 var(--ember), 0 0 18px var(--ember-glow); border-color: var(--ember); }
+.term.drop-above { box-shadow: inset 0 4px 0 var(--ember), 0 0 18px var(--ember-glow); border-color: var(--ember); }
+.term.drop-below { box-shadow: inset 0 -4px 0 var(--ember), 0 0 18px var(--ember-glow); border-color: var(--ember); }
+
+/* ---- edge resize handles (sit in the 10px gap between terminals) ---- */
+.rz {
+  position: absolute;
+  z-index: 30;
+}
+.rz::after {
+  content: '';
+  position: absolute;
+  background: transparent;
+  transition: background .12s, box-shadow .12s;
+}
+.rz:hover::after, .rz.active::after {
+  background: var(--ember);
+  box-shadow: 0 0 10px var(--ember-glow);
+}
+.rz-r { top: 0; right: -10px; width: 10px; height: 100%; cursor: col-resize; }
+.rz-r::after { left: 3px; top: 0; width: 3px; height: 100%; }
+.rz-b { left: 0; bottom: -10px; height: 10px; width: 100%; cursor: row-resize; }
+.rz-b::after { top: 3px; left: 0; height: 3px; width: 100%; }
+.rz-c { right: -10px; bottom: -10px; width: 16px; height: 16px; cursor: nwse-resize; z-index: 31; }
+.term.maxed .rz { display: none; }
+body.rz-cols { cursor: col-resize; }
+body.rz-rows { cursor: row-resize; }
+body.rz-cols *, body.rz-rows * { user-select: none; }
+
+.term-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: linear-gradient(to bottom, var(--iron-800), var(--iron-850));
+  border-bottom: 1px solid var(--iron-750);
+  cursor: grab;
+  user-select: none;
+  flex-shrink: 0;
+}
+.term-head:active { cursor: grabbing; }
+.term-head .grip {
+  color: var(--iron-600);
+  font-size: 11px;
+  letter-spacing: 2px;
+  transition: color .12s;
+}
+.term-head:hover .grip { color: var(--ember-hot); }
+.term-head .t-name {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--iron-100);
+  letter-spacing: .04em;
+}
+.term-head .t-tag {
+  font-size: 9px;
+  padding: 2px 7px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  border: 1px solid var(--iron-600);
+  color: var(--iron-300);
+}
+.term-head .t-tag.claude { border-color: var(--ember-dim); color: var(--ember-hot); }
+.term-head .t-tag.native { border-color: var(--steel-blue); color: var(--steel-blue); }
+.term-head .t-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--moss);
+  margin-left: auto;
+}
+.term-head .t-status .pip {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--moss);
+  animation: pulse 2s ease-in-out infinite;
+}
+.term-head .t-status.idle { color: var(--iron-400); }
+.term-head .t-status.idle .pip { background: var(--iron-400); animation: none; }
+.term-head .t-btns { display: flex; gap: 4px; }
+.term-head .t-btns button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--iron-400);
+  font-family: var(--mono);
+  font-size: 11px;
+  width: 22px; height: 20px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.term-head .t-btns button:hover { color: var(--ember-hot); border-color: var(--iron-600); }
+
+.term-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.65;
+  min-height: 0;
+}
+.term-body .ln { display: block; white-space: pre-wrap; word-break: break-word; }
+.term-body .ln.dim { color: var(--iron-400); }
+.term-body .ln.prompt { color: var(--steel-blue); }
+.term-body .ln.tool { color: var(--warn); }
+.term-body .ln.ok { color: var(--moss); }
+.term-body .ln.hdr { color: var(--ember-hot); }
+.term-body .ln.txt { color: var(--iron-200); }
+.cursor-blk {
+  display: inline-block;
+  width: 7px; height: 12px;
+  background: var(--ember);
+  vertical-align: text-bottom;
+  animation: blink 1s steps(2) infinite;
+  box-shadow: 0 0 8px var(--ember);
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+.term-input {
+  border-top: 1px solid var(--iron-750);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  flex-shrink: 0;
+}
+.term-input .caret { color: var(--ember); font-weight: 600; }
+.term-input input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--iron-100);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+/* ghost that follows the cursor while dragging */
+.ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  background: var(--iron-850);
+  border: 1px solid var(--ember);
+  box-shadow: 0 16px 48px rgba(0,0,0,.6), 0 0 24px var(--ember-glow);
+  padding: 8px 16px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--ember-hot);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: rotate(-1.5deg);
+}
+body.dragging-term { cursor: grabbing; }
+body.dragging-term .term-body, body.dragging-term .term-input { pointer-events: none; }
+
+/* ============ STATUS BAR ============ */
+.statusbar {
+  height: 28px;
+  background: var(--iron-850);
+  border-top: 1px solid var(--iron-700);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 20px;
+  font-size: 11px;
+  color: var(--iron-400);
+  flex-shrink: 0;
+}
+.statusbar .hint { color: var(--iron-400); }
+.statusbar .hint b { color: var(--ember-hot); font-weight: 500; }
+.statusbar .right { margin-left: auto; display: flex; gap: 20px; }
+
+::-webkit-scrollbar { width: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--iron-700); border: 2px solid var(--iron-900); }
+::-webkit-scrollbar-thumb:hover { background: var(--ember-dim); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><span class="spark"></span>HAVEN</div>
+  <div class="view-tabs">
+    <span>Editor</span><span class="on">Terminals</span><span>Git</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="layout-presets">
+    <span class="lbl">Layout</span>
+    <div class="preset p-1" onclick="setCols(1,this)" title="1 column"><i></i></div>
+    <div class="preset p-2 on" onclick="setCols(2,this)" title="2 columns"><i></i><i></i></div>
+    <div class="preset p-3" onclick="setCols(3,this)" title="3 columns"><i></i><i></i><i></i></div>
+  </div>
+  <button class="new-term-btn" onclick="spawnTerminal()">＋ New Terminal</button>
+</div>
+
+<div class="workspace" id="workspace"></div>
+
+<div class="statusbar">
+  <span class="hint"><b>Drag header</b> to move · <b>drag the seam</b> between terminals to resize · <b>corner</b> for both · <b>double-click seam</b> to even out</span>
+  <div class="right">
+    <span id="termCount">4 sessions</span>
+    <span>3 running · 1 idle</span>
+    <span>tokens: 18,442 / $0.11</span>
+  </div>
+</div>
+
+<script>
+/* ================= session scripts (fake streams) ================= */
+const SESSIONS = [
+  {
+    name: 'refactor/auth', tag: 'claude code', tagClass: 'claude', status: 'running',
+    lines: [
+      ['hdr', '✻ Claude Code — session 4f2a'],
+      ['dim', 'cwd: ~/dev/haven-app · model: fable-5'],
+      ['prompt', '> refactor the auth middleware to use the new session store'],
+      ['tool', '⚒ Read  apps/server/src/middleware/auth.ts'],
+      ['tool', '⚒ Grep  "SessionStore" — 6 matches'],
+      ['txt', 'The middleware still reads cookies directly. Moving lookups'],
+      ['txt', 'behind SessionStore.get() so both WS and HTTP share one path.'],
+      ['tool', '⚒ Edit  auth.ts (+31 −18)'],
+      ['ok', '✓ typecheck passed'],
+      ['txt', 'Done. Both transports now resolve sessions identically.'],
+    ]
+  },
+  {
+    name: 'tests/agent-loop', tag: 'claude code', tagClass: 'claude', status: 'running',
+    lines: [
+      ['hdr', '✻ Claude Code — session 9c1e'],
+      ['dim', 'cwd: ~/dev/haven-app · model: fable-5'],
+      ['prompt', '> write vitest coverage for the NativeAgentLoop generator'],
+      ['tool', '⚒ Read  apps/server/src/agent/agent-loop.ts'],
+      ['txt', 'Testing three paths: pure-text completion, single tool call,'],
+      ['txt', 'and multi-turn tool chains. Mocking ModelRouter with a stub'],
+      ['txt', 'stream so tests stay deterministic.'],
+      ['tool', '⚒ Write  agent-loop.test.ts (+142)'],
+      ['tool', '⚒ Bash  pnpm vitest run agent-loop'],
+      ['ok', '✓ 11 passed, 0 failed  (1.4s)'],
+    ]
+  },
+  {
+    name: 'native/git-service', tag: 'native loop', tagClass: 'native', status: 'running',
+    lines: [
+      ['hdr', '◆ Haven Native — deepseek-v4'],
+      ['dim', 'cwd: ~/dev/haven-app'],
+      ['prompt', '> implement stageAll + commit + push in git-service.ts'],
+      ['tool', '⚒ Read  apps/server/src/git/git-service.ts'],
+      ['txt', 'Using simple-git for local ops, Octokit only for remote'],
+      ['txt', 'metadata. Wrapping the three steps in one pushAll() so the'],
+      ['txt', 'UI button maps to a single call.'],
+      ['tool', '⚒ Edit  git-service.ts (+58 −4)'],
+      ['tool', '⚒ Bash  git status --porcelain'],
+      ['ok', '✓ working tree matches expected state'],
+    ]
+  },
+  {
+    name: 'scratch', tag: 'native loop', tagClass: 'native', status: 'idle',
+    lines: [
+      ['hdr', '◆ Haven Native — qwen3-coder'],
+      ['dim', 'cwd: ~/dev/haven-app'],
+      ['prompt', '> explain the drizzle migration workflow real quick'],
+      ['txt', 'drizzle-kit generate diffs your schema against the last'],
+      ['txt', 'snapshot and emits SQL; drizzle-kit migrate applies pending'],
+      ['txt', 'files. Keep migrations in version control — they are the'],
+      ['txt', 'source of truth, not the database.'],
+      ['dim', '· session idle ·'],
+    ]
+  },
+];
+
+/* extra sessions for the + button */
+const EXTRA_NAMES = ['worker/ws-bridge', 'docs/readme', 'exp/model-bench', 'fix/tree-view'];
+let extraIdx = 0;
+
+/* ================= build terminals ================= */
+const workspace = document.getElementById('workspace');
+
+function buildTerminal(cfg) {
+  const el = document.createElement('div');
+  el.className = 'term';
+  el.innerHTML = `
+    <div class="term-head">
+      <span class="grip">⣿⣿</span>
+      <span class="t-name">${cfg.name}</span>
+      <span class="t-tag ${cfg.tagClass}">${cfg.tag}</span>
+      <span class="t-status ${cfg.status === 'idle' ? 'idle' : ''}"><span class="pip"></span>${cfg.status}</span>
+      <div class="t-btns">
+        <button title="Maximize" onclick="toggleMax(event)">⛶</button>
+        <button title="Close" onclick="closeTerm(event)">✕</button>
+      </div>
+    </div>
+    <div class="term-body"></div>
+    <div class="term-input"><span class="caret">›</span><input placeholder="Send to this session…"></div>
+    <div class="rz rz-r"></div>
+    <div class="rz rz-b"></div>
+    <div class="rz rz-c"></div>
+  `;
+  workspace.appendChild(el);
+  makeDraggable(el);
+  wireResizeHandles(el);
+  streamLines(el.querySelector('.term-body'), cfg.lines, cfg.status !== 'idle');
+  refreshLayout();
+  return el;
+}
+
+/* type lines in one-by-one, staggered so terminals feel alive */
+function streamLines(body, lines, keepCursor) {
+  let i = 0;
+  const cur = document.createElement('span');
+  cur.className = 'cursor-blk';
+  function next() {
+    if (i >= lines.length) {
+      if (keepCursor) body.appendChild(cur);
+      return;
+    }
+    const [cls, text] = lines[i++];
+    const ln = document.createElement('span');
+    ln.className = 'ln ' + cls;
+    ln.textContent = text;
+    body.appendChild(ln);
+    body.scrollTop = body.scrollHeight;
+    setTimeout(next, 220 + Math.random() * 500);
+  }
+  setTimeout(next, 150 + Math.random() * 800);
+}
+
+/* ================= fractional layout engine ================= */
+/* columns and rows are arrays of fr weights — dragging a seam
+   shifts weight between the two tracks on either side of it   */
+let colCount = 2;
+let colFr = [1, 1];
+let rowFr = [1, 1];
+const MIN_FR = 0.25;
+
+function termEls() {
+  return [...workspace.querySelectorAll('.term')];
+}
+
+function applyGrid() {
+  workspace.style.gridTemplateColumns = colFr.map(f => f.toFixed(4) + 'fr').join(' ');
+  workspace.style.gridTemplateRows = rowFr.map(f => f.toFixed(4) + 'fr').join(' ');
+}
+
+function refreshLayout() {
+  const n = termEls().length;
+  /* keep col weights in sync with column count */
+  if (colFr.length !== colCount) colFr = Array(colCount).fill(1);
+  /* row count follows terminal count; preserve existing weights */
+  const rows = Math.max(1, Math.ceil(n / colCount));
+  rowFr = Array.from({ length: rows }, (_, i) => rowFr[i] || 1);
+  applyGrid();
+  /* show a handle only where a neighbor exists to trade space with */
+  termEls().forEach((t, idx) => {
+    const c = idx % colCount;
+    const r = Math.floor(idx / colCount);
+    t.querySelector('.rz-r').style.display = c < colCount - 1 ? '' : 'none';
+    t.querySelector('.rz-b').style.display = r < rows - 1 ? '' : 'none';
+    t.querySelector('.rz-c').style.display = (c < colCount - 1 && r < rows - 1) ? '' : 'none';
+  });
+}
+
+function wireResizeHandles(term) {
+  const start = (e, mode) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const idx = termEls().indexOf(term);
+    const c = idx % colCount;
+    const r = Math.floor(idx / colCount);
+    const doCols = (mode !== 'rows') && c < colCount - 1;
+    const doRows = (mode !== 'cols') && r < rowFr.length - 1;
+    if (!doCols && !doRows) return;
+    const sx = e.clientX, sy = e.clientY;
+    const wsW = workspace.clientWidth, wsH = workspace.clientHeight;
+    const colTotal = colFr.reduce((a, b) => a + b, 0);
+    const rowTotal = rowFr.reduce((a, b) => a + b, 0);
+    const cA = colFr[c], cB = colFr[c + 1] ?? 0;
+    const rA = rowFr[r], rB = rowFr[r + 1] ?? 0;
+    e.target.closest('.rz')?.classList.add('active');
+    document.body.classList.add(doCols && !doRows ? 'rz-cols' : 'rz-rows');
+    const onMove = (ev) => {
+      if (doCols) {
+        const d = (ev.clientX - sx) / wsW * colTotal;
+        const a = Math.min(cA + cB - MIN_FR, Math.max(MIN_FR, cA + d));
+        colFr[c] = a; colFr[c + 1] = cA + cB - a;
+      }
+      if (doRows) {
+        const d = (ev.clientY - sy) / wsH * rowTotal;
+        const a = Math.min(rA + rB - MIN_FR, Math.max(MIN_FR, rA + d));
+        rowFr[r] = a; rowFr[r + 1] = rA + rB - a;
+      }
+      applyGrid();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.classList.remove('rz-cols', 'rz-rows');
+      document.querySelectorAll('.rz.active').forEach(h => h.classList.remove('active'));
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+  term.querySelector('.rz-r').addEventListener('pointerdown', e => start(e, 'cols'));
+  term.querySelector('.rz-b').addEventListener('pointerdown', e => start(e, 'rows'));
+  term.querySelector('.rz-c').addEventListener('pointerdown', e => start(e, 'both'));
+  /* double-click any seam to even everything back out */
+  term.querySelectorAll('.rz').forEach(h => h.addEventListener('dblclick', () => {
+    colFr = Array(colCount).fill(1);
+    rowFr = rowFr.map(() => 1);
+    applyGrid();
+  }));
+}
+
+/* ================= drag to rearrange ================= */
+let drag = null;
+
+function makeDraggable(term) {
+  const head = term.querySelector('.term-head');
+  head.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || e.target.closest('input')) return;
+    if (term.classList.contains('maxed')) return;
+    e.preventDefault();
+    const name = term.querySelector('.t-name').textContent;
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost';
+    ghost.innerHTML = `<span style="color:var(--iron-400)">⣿⣿</span> ${name}`;
+    document.body.appendChild(ghost);
+    drag = { term, ghost, target: null, zone: null };
+    term.classList.add('drag-source');
+    document.body.classList.add('dragging-term');
+    moveGhost(e);
+    window.addEventListener('pointermove', onDragMove);
+    window.addEventListener('pointerup', onDragEnd);
+  });
+}
+
+function moveGhost(e) {
+  drag.ghost.style.left = (e.clientX + 14) + 'px';
+  drag.ghost.style.top = (e.clientY + 10) + 'px';
+}
+
+function clearDropMarks() {
+  document.querySelectorAll('.term').forEach(t =>
+    t.classList.remove('drop-before', 'drop-after', 'drop-above', 'drop-below'));
+}
+
+function onDragMove(e) {
+  moveGhost(e);
+  clearDropMarks();
+  drag.target = null;
+  const under = document.elementsFromPoint(e.clientX, e.clientY)
+    .find(el => el.classList && el.classList.contains('term') && el !== drag.term);
+  if (!under) return;
+  const r = under.getBoundingClientRect();
+  const relX = (e.clientX - r.left) / r.width;
+  const relY = (e.clientY - r.top) / r.height;
+  /* pick the nearest edge: horizontal edges beat vertical when closer */
+  const dLeft = relX, dRight = 1 - relX, dTop = relY, dBottom = 1 - relY;
+  const min = Math.min(dLeft, dRight, dTop, dBottom);
+  let zone;
+  if (min === dLeft) zone = 'before';
+  else if (min === dRight) zone = 'after';
+  else if (min === dTop) zone = 'above';
+  else zone = 'below';
+  under.classList.add('drop-' + zone);
+  drag.target = under;
+  drag.zone = zone;
+}
+
+function onDragEnd() {
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', onDragEnd);
+  const { term, ghost, target, zone } = drag;
+  ghost.remove();
+  term.classList.remove('drag-source');
+  document.body.classList.remove('dragging-term');
+  clearDropMarks();
+  if (target) {
+    /* before/above → insert before target; after/below → insert after */
+    if (zone === 'before' || zone === 'above') {
+      workspace.insertBefore(term, target);
+    } else {
+      workspace.insertBefore(term, target.nextSibling);
+    }
+    term.animate(
+      [{ boxShadow: '0 0 0 2px var(--ember), 0 0 30px rgba(255,107,26,.4)' }, { boxShadow: 'none' }],
+      { duration: 600, easing: 'ease-out' }
+    );
+  }
+  refreshLayout();
+  drag = null;
+}
+
+/* ================= controls ================= */
+function setCols(n, btn) {
+  colCount = n;
+  colFr = Array(n).fill(1);
+  rowFr = rowFr.map(() => 1);
+  refreshLayout();
+  document.querySelectorAll('.preset').forEach(p => p.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+function toggleMax(e) {
+  e.stopPropagation();
+  const term = e.target.closest('.term');
+  term.classList.toggle('maxed');
+}
+
+function closeTerm(e) {
+  e.stopPropagation();
+  const term = e.target.closest('.term');
+  term.style.transition = 'opacity .2s, transform .2s';
+  term.style.opacity = '0';
+  term.style.transform = 'scale(.96)';
+  setTimeout(() => { term.remove(); updateCount(); refreshLayout(); }, 200);
+}
+
+function spawnTerminal() {
+  const name = EXTRA_NAMES[extraIdx % EXTRA_NAMES.length];
+  extraIdx++;
+  const el = buildTerminal({
+    name,
+    tag: extraIdx % 2 ? 'claude code' : 'native loop',
+    tagClass: extraIdx % 2 ? 'claude' : 'native',
+    status: 'running',
+    lines: [
+      ['hdr', extraIdx % 2 ? '✻ Claude Code — new session' : '◆ Haven Native — new session'],
+      ['dim', 'cwd: ~/dev/haven-app'],
+      ['dim', '· waiting for first prompt ·'],
+    ]
+  });
+  el.animate(
+    [{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'scale(1)' }],
+    { duration: 250, easing: 'ease-out' }
+  );
+  updateCount();
+}
+
+function updateCount() {
+  const n = document.querySelectorAll('.term').length;
+  document.getElementById('termCount').textContent = n + ' session' + (n === 1 ? '' : 's');
+}
+
+/* ================= init ================= */
+SESSIONS.forEach(buildTerminal);
+updateCount();
+refreshLayout();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "haven",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Haven — personal AI coding workbench: agent chat + codebase viewer + any model + one-click GitHub push.",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n server,web -c yellow,cyan \"pnpm --filter @haven/server dev\" \"pnpm --filter @haven/web dev\"",
+    "build": "pnpm -r build",
+    "test": "pnpm -r --no-bail test",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @haven/server db:generate",
+    "db:migrate": "pnpm --filter @haven/server db:migrate"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAVEN — v0.1 prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --iron-950: #0c0b09;
+  --iron-900: #121110;
+  --iron-850: #171614;
+  --iron-800: #1d1b18;
+  --iron-750: #24211d;
+  --iron-700: #2c2823;
+  --iron-600: #3d382f;
+  --iron-400: #6b6354;
+  --iron-300: #8f8674;
+  --iron-200: #b5ab96;
+  --iron-100: #e3dbc8;
+  --ember: #ff6b1a;
+  --ember-hot: #ffa04d;
+  --ember-dim: #a3430f;
+  --ember-glow: rgba(255, 107, 26, 0.14);
+  --steel-blue: #6ba4c8;
+  --moss: #8fb85c;
+  --warn: #e0b34c;
+  --mono: 'IBM Plex Mono', monospace;
+  --display: 'Chakra Petch', sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--iron-950);
+  color: var(--iron-200);
+  font-family: var(--mono);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+}
+/* grain overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  z-index: 999;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============ TOP BAR ============ */
+.topbar {
+  height: 52px;
+  background: linear-gradient(to bottom, var(--iron-850), var(--iron-900));
+  border-bottom: 1px solid var(--iron-700);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 20px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 50;
+}
+.logo {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 17px;
+  letter-spacing: 0.22em;
+  color: var(--iron-100);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  user-select: none;
+}
+.logo .spark {
+  width: 10px; height: 10px;
+  background: var(--ember);
+  clip-path: polygon(50% 0%, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0% 50%, 35% 35%);
+  animation: pulse 2.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 6px 1px var(--ember-glow); transform: scale(1); }
+  50% { box-shadow: 0 0 14px 4px rgba(255,107,26,.35); transform: scale(1.15); }
+}
+.project-switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--iron-800);
+  border: 1px solid var(--iron-600);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color .15s;
+  font-size: 12px;
+}
+.project-switcher:hover { border-color: var(--ember-dim); }
+.project-switcher .chev { color: var(--iron-400); font-size: 10px; }
+.topbar .spacer { flex: 1; }
+
+/* model selector */
+.model-select {
+  position: relative;
+}
+.model-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--iron-800);
+  border: 1px solid var(--iron-600);
+  color: var(--iron-100);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.model-btn:hover { border-color: var(--ember); box-shadow: 0 0 12px var(--ember-glow); }
+.model-btn .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 6px var(--ember); }
+.model-btn .provider { color: var(--iron-400); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+.model-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 340px;
+  background: var(--iron-850);
+  border: 1px solid var(--iron-600);
+  box-shadow: 0 16px 48px rgba(0,0,0,.6), 0 0 0 1px rgba(255,107,26,.06);
+  display: none;
+  z-index: 100;
+  max-height: 480px;
+  overflow-y: auto;
+}
+.model-menu.open { display: block; animation: dropIn .18s ease-out; }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.model-group-label {
+  padding: 10px 14px 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  color: var(--ember);
+  font-weight: 700;
+  border-top: 1px solid var(--iron-750);
+}
+.model-group-label:first-child { border-top: none; }
+.model-item {
+  padding: 9px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: background .1s;
+}
+.model-item:hover { background: var(--iron-750); }
+.model-item.active { background: var(--ember-glow); border-left: 2px solid var(--ember); padding-left: 12px; }
+.model-item .m-name { color: var(--iron-100); font-size: 12px; }
+.model-item .m-meta { color: var(--iron-400); font-size: 10px; }
+.model-item .m-tag {
+  font-size: 9px;
+  padding: 2px 6px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  border: 1px solid var(--iron-600);
+  color: var(--iron-300);
+}
+.model-item .m-tag.oss { border-color: var(--moss); color: var(--moss); }
+.model-item .m-tag.best { border-color: var(--ember); color: var(--ember-hot); }
+
+/* git push button */
+.push-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: linear-gradient(135deg, var(--ember-dim), var(--ember));
+  border: none;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 9px 18px;
+  cursor: pointer;
+  transition: all .15s;
+  position: relative;
+  overflow: hidden;
+}
+.push-btn:hover { box-shadow: 0 0 20px rgba(255,107,26,.4); transform: translateY(-1px); }
+.push-btn:active { transform: translateY(0); }
+.push-btn .count {
+  background: rgba(0,0,0,.3);
+  padding: 1px 7px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.push-btn.pushing { pointer-events: none; }
+.push-btn.pushed { background: var(--moss); }
+
+/* ============ MAIN LAYOUT ============ */
+.main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--sidebar-w, 240px) 5px 1fr 5px var(--agent-w, 380px);
+  min-height: 0;
+}
+.resizer {
+  cursor: col-resize;
+  background: var(--iron-750);
+  position: relative;
+  transition: background .15s;
+  z-index: 40;
+}
+.resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px; /* widen hit area */
+}
+.resizer:hover, .resizer.dragging {
+  background: var(--ember);
+  box-shadow: 0 0 10px var(--ember-glow);
+}
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing * { pointer-events: none; }
+
+/* ============ FILE TREE ============ */
+.sidebar {
+  background: var(--iron-900);
+  border-right: 1px solid var(--iron-750);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.panel-header {
+  padding: 12px 14px 8px;
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+  color: var(--iron-400);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+.panel-header .actions { display: flex; gap: 8px; }
+.panel-header .actions span { cursor: pointer; color: var(--iron-400); transition: color .1s; font-size: 12px; }
+.panel-header .actions span:hover { color: var(--ember-hot); }
+.tree { overflow-y: auto; padding: 4px 0 16px; flex: 1; }
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--iron-300);
+  transition: all .1s;
+  font-size: 12.5px;
+}
+.tree-item:hover { background: var(--iron-800); color: var(--iron-100); }
+.tree-item.active {
+  background: var(--ember-glow);
+  color: var(--ember-hot);
+  border-left: 2px solid var(--ember);
+  padding-left: 12px;
+}
+.tree-item .icon { font-size: 11px; opacity: .7; width: 14px; text-align: center; }
+.tree-item.folder { color: var(--iron-200); font-weight: 500; }
+.tree-item.dirty::after { content: '●'; color: var(--warn); font-size: 8px; margin-left: auto; }
+.tree-item.added::after { content: '+'; color: var(--moss); margin-left: auto; font-weight: 700; }
+.indent-1 { padding-left: 30px; } .indent-1.active { padding-left: 28px; }
+.indent-2 { padding-left: 46px; } .indent-2.active { padding-left: 44px; }
+
+/* ============ EDITOR ============ */
+.editor-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--iron-950); }
+.tabs {
+  display: flex;
+  background: var(--iron-900);
+  border-bottom: 1px solid var(--iron-750);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.tab {
+  padding: 10px 18px;
+  font-size: 12px;
+  color: var(--iron-400);
+  cursor: pointer;
+  border-right: 1px solid var(--iron-800);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: all .1s;
+}
+.tab:hover { color: var(--iron-200); background: var(--iron-850); }
+.tab.active {
+  color: var(--iron-100);
+  background: var(--iron-950);
+  box-shadow: inset 0 2px 0 var(--ember);
+}
+.tab .close { opacity: 0; font-size: 10px; }
+.tab:hover .close { opacity: .6; }
+.editor {
+  flex: 1;
+  overflow: auto;
+  padding: 18px 0;
+  position: relative;
+}
+.editor pre {
+  font-family: var(--mono);
+  font-size: var(--code-size, 13px);
+  line-height: 1.75;
+  counter-reset: line;
+}
+.zoom-ctl { display: flex; align-items: center; gap: 8px; }
+.zoom-ctl button {
+  background: transparent;
+  border: 1px solid var(--iron-700);
+  color: var(--iron-300);
+  font-family: var(--mono);
+  font-size: 11px;
+  width: 22px; height: 18px;
+  cursor: pointer;
+  line-height: 1;
+  transition: all .12s;
+}
+.zoom-ctl button:hover { border-color: var(--ember); color: var(--ember-hot); }
+.editor .cl {
+  display: block;
+  padding: 0 24px 0 0;
+  counter-increment: line;
+  position: relative;
+  padding-left: 64px;
+}
+.editor .cl::before {
+  content: counter(line);
+  position: absolute;
+  left: 0;
+  width: 44px;
+  text-align: right;
+  color: var(--iron-600);
+  font-size: 11.5px;
+  user-select: none;
+}
+.editor .cl:hover { background: rgba(255,255,255,.02); }
+.editor .cl.hl { background: var(--ember-glow); }
+.editor .cl.hl::before { color: var(--ember); }
+.kw { color: #e08a5a; } /* keywords - warm orange */
+.fn { color: #e8c87a; } /* functions - gold */
+.str { color: #a8c68a; } /* strings - moss */
+.cm { color: var(--iron-400); font-style: italic; }
+.ty { color: #7fb3d3; } /* types - steel */
+.vr { color: var(--iron-100); }
+.pn { color: var(--iron-300); }
+
+/* ============ AGENT PANEL ============ */
+.agent-col {
+  background: var(--iron-900);
+  border-left: 1px solid var(--iron-750);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.agent-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--iron-750);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+.agent-header .title {
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+  color: var(--iron-400);
+}
+.harness-toggle {
+  display: flex;
+  border: 1px solid var(--iron-600);
+  font-size: 10px;
+}
+.harness-toggle span {
+  padding: 4px 10px;
+  cursor: pointer;
+  color: var(--iron-400);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  transition: all .12s;
+}
+.harness-toggle span.on { background: var(--ember-glow); color: var(--ember-hot); }
+.chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.msg { max-width: 100%; }
+.msg .who {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  margin-bottom: 5px;
+  font-weight: 700;
+  font-family: var(--display);
+}
+.msg.user .who { color: var(--steel-blue); }
+.msg.agent .who { color: var(--ember); }
+.msg .body {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--iron-200);
+}
+.msg.user .body {
+  background: var(--iron-800);
+  border-left: 2px solid var(--steel-blue);
+  padding: 10px 12px;
+}
+.tool-call {
+  margin: 8px 0;
+  border: 1px solid var(--iron-700);
+  background: var(--iron-850);
+  font-size: 11px;
+}
+.tool-call .tc-head {
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--iron-300);
+  cursor: pointer;
+}
+.tool-call .tc-head .tc-icon { color: var(--warn); }
+.tool-call .tc-head .tc-status { margin-left: auto; color: var(--moss); font-size: 10px; }
+.tool-call .tc-body {
+  border-top: 1px solid var(--iron-750);
+  padding: 8px 10px;
+  color: var(--iron-400);
+  font-size: 10.5px;
+  white-space: pre;
+  overflow-x: auto;
+}
+.diff-add { color: var(--moss); }
+.diff-del { color: #c96a5a; }
+.streaming-cursor {
+  display: inline-block;
+  width: 7px; height: 13px;
+  background: var(--ember);
+  vertical-align: text-bottom;
+  animation: blink 1s steps(2) infinite;
+  box-shadow: 0 0 8px var(--ember);
+}
+@keyframes blink { 50% { opacity: 0; } }
+.composer {
+  border-top: 1px solid var(--iron-750);
+  padding: 12px;
+  flex-shrink: 0;
+}
+.composer .box {
+  background: var(--iron-850);
+  border: 1px solid var(--iron-600);
+  transition: border-color .15s, box-shadow .15s;
+}
+.composer .box:focus-within { border-color: var(--ember); box-shadow: 0 0 16px var(--ember-glow); }
+.composer textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--iron-100);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  padding: 10px 12px;
+  resize: none;
+  height: 64px;
+}
+.composer .row {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  gap: 10px;
+  border-top: 1px solid var(--iron-750);
+}
+.composer .ctx-chip {
+  font-size: 10px;
+  color: var(--iron-400);
+  border: 1px solid var(--iron-700);
+  padding: 2px 8px;
+}
+.composer .send {
+  margin-left: auto;
+  background: var(--ember);
+  border: none;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: .1em;
+  padding: 6px 16px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all .15s;
+}
+.composer .send:hover { box-shadow: 0 0 14px rgba(255,107,26,.5); }
+
+/* ============ STATUS BAR ============ */
+.statusbar {
+  height: 28px;
+  background: var(--iron-850);
+  border-top: 1px solid var(--iron-700);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 20px;
+  font-size: 11px;
+  color: var(--iron-400);
+  flex-shrink: 0;
+}
+.statusbar .item { display: flex; align-items: center; gap: 6px; }
+.statusbar .branch { color: var(--ember-hot); }
+.statusbar .agent-state { color: var(--moss); }
+.statusbar .agent-state .pip {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--moss);
+  animation: pulse 2s ease-in-out infinite;
+}
+.statusbar .right { margin-left: auto; display: flex; gap: 20px; }
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--iron-700); border: 2px solid var(--iron-900); }
+::-webkit-scrollbar-thumb:hover { background: var(--ember-dim); }
+
+/* toast */
+.toast {
+  position: fixed;
+  bottom: 44px;
+  right: 20px;
+  background: var(--iron-800);
+  border: 1px solid var(--moss);
+  color: var(--iron-100);
+  padding: 12px 18px;
+  font-size: 12px;
+  display: none;
+  z-index: 200;
+  box-shadow: 0 8px 32px rgba(0,0,0,.5);
+}
+.toast.show { display: block; animation: dropIn .2s ease-out; }
+.toast .t-title { color: var(--moss); font-weight: 700; font-family: var(--display); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo"><span class="spark"></span>HAVEN</div>
+  <div class="project-switcher">
+    <span style="color:var(--iron-400)">▣</span>
+    <span>haven-app</span>
+    <span class="chev">▾</span>
+  </div>
+  <div class="spacer"></div>
+
+  <div class="model-select">
+    <button class="model-btn" id="modelBtn" onclick="toggleModelMenu()">
+      <span class="dot"></span>
+      <span id="modelName">Claude Fable 5</span>
+      <span class="provider" id="modelProvider">anthropic</span>
+      <span style="color:var(--iron-400);font-size:9px">▾</span>
+    </button>
+    <div class="model-menu" id="modelMenu">
+      <div class="model-group-label">Frontier</div>
+      <div class="model-item active" onclick="pickModel(this,'Claude Fable 5','anthropic')">
+        <div><div class="m-name">Claude Fable 5</div><div class="m-meta">200k ctx · agentic</div></div>
+        <span class="m-tag best">best</span>
+      </div>
+      <div class="model-item" onclick="pickModel(this,'GPT-5.2','openai')">
+        <div><div class="m-name">GPT-5.2</div><div class="m-meta">256k ctx</div></div>
+        <span class="m-tag">closed</span>
+      </div>
+      <div class="model-item" onclick="pickModel(this,'Gemini 3 Pro','google')">
+        <div><div class="m-name">Gemini 3 Pro</div><div class="m-meta">1M ctx</div></div>
+        <span class="m-tag">closed</span>
+      </div>
+      <div class="model-group-label">Open / Chinese</div>
+      <div class="model-item" onclick="pickModel(this,'DeepSeek V4','deepseek')">
+        <div><div class="m-name">DeepSeek V4</div><div class="m-meta">cheap · strong code</div></div>
+        <span class="m-tag oss">oss</span>
+      </div>
+      <div class="model-item" onclick="pickModel(this,'Qwen3 Coder','alibaba')">
+        <div><div class="m-name">Qwen3 Coder</div><div class="m-meta">fill-in-middle</div></div>
+        <span class="m-tag oss">oss</span>
+      </div>
+      <div class="model-item" onclick="pickModel(this,'Kimi K2.5','moonshot')">
+        <div><div class="m-name">Kimi K2.5</div><div class="m-meta">long ctx</div></div>
+        <span class="m-tag oss">oss</span>
+      </div>
+      <div class="model-group-label">Fast / Cheap</div>
+      <div class="model-item" onclick="pickModel(this,'Claude Haiku 4.5','anthropic')">
+        <div><div class="m-name">Claude Haiku 4.5</div><div class="m-meta">low latency</div></div>
+        <span class="m-tag">closed</span>
+      </div>
+      <div class="model-item" onclick="pickModel(this,'GLM-5-Air','zhipu')">
+        <div><div class="m-name">GLM-5-Air</div><div class="m-meta">bulk edits</div></div>
+        <span class="m-tag oss">oss</span>
+      </div>
+    </div>
+  </div>
+
+  <button class="push-btn" id="pushBtn" onclick="doPush()">
+    <span id="pushIcon">⇪</span>
+    <span id="pushLabel">Push</span>
+    <span class="count" id="pushCount">3</span>
+  </button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- FILE TREE -->
+  <div class="sidebar">
+    <div class="panel-header">
+      Workspace
+      <div class="actions"><span title="New file">+</span><span title="Refresh">⟳</span><span title="Collapse">⌃</span></div>
+    </div>
+    <div class="tree">
+      <div class="tree-item folder"><span class="icon">▾</span>haven-app</div>
+      <div class="tree-item folder indent-1"><span class="icon">▾</span>apps</div>
+      <div class="tree-item folder indent-2"><span class="icon">▸</span>web</div>
+      <div class="tree-item folder indent-2"><span class="icon">▾</span>server</div>
+      <div class="tree-item indent-2 active" style="padding-left:60px"><span class="icon">◆</span>agent-loop.ts</div>
+      <div class="tree-item indent-2 dirty" style="padding-left:62px"><span class="icon">◆</span>model-router.ts</div>
+      <div class="tree-item indent-2 added" style="padding-left:62px"><span class="icon">◆</span>git-service.ts</div>
+      <div class="tree-item folder indent-1"><span class="icon">▸</span>packages</div>
+      <div class="tree-item folder indent-1"><span class="icon">▸</span>db</div>
+      <div class="tree-item indent-1"><span class="icon">◇</span>BLUEPRINT.md</div>
+      <div class="tree-item indent-1 dirty"><span class="icon">◇</span>package.json</div>
+      <div class="tree-item indent-1"><span class="icon">◇</span>pnpm-workspace.yaml</div>
+      <div class="tree-item indent-1"><span class="icon">◇</span>drizzle.config.ts</div>
+      <div class="tree-item indent-1"><span class="icon">◇</span>.env.local</div>
+    </div>
+  </div>
+
+  <div class="resizer" id="rzLeft" title="Drag to resize · double-click to reset"></div>
+
+  <!-- EDITOR -->
+  <div class="editor-col">
+    <div class="tabs">
+      <div class="tab active">◆ agent-loop.ts <span class="close">✕</span></div>
+      <div class="tab">◆ model-router.ts <span class="close">✕</span></div>
+      <div class="tab">◇ BLUEPRINT.md <span class="close">✕</span></div>
+    </div>
+    <div class="editor">
+<pre><span class="cl"><span class="cm">// apps/server/src/agent/agent-loop.ts</span></span>
+<span class="cl"><span class="cm">// M2 — the heart of Haven: our own agent loop.</span></span>
+<span class="cl"></span>
+<span class="cl"><span class="kw">import</span> <span class="pn">{</span> <span class="ty">ModelRouter</span> <span class="pn">}</span> <span class="kw">from</span> <span class="str">'../models/model-router'</span><span class="pn">;</span></span>
+<span class="cl"><span class="kw">import</span> <span class="pn">{</span> <span class="ty">ToolRegistry</span> <span class="pn">}</span> <span class="kw">from</span> <span class="str">'./tools/registry'</span><span class="pn">;</span></span>
+<span class="cl"><span class="kw">import</span> <span class="kw">type</span> <span class="pn">{</span> <span class="ty">AgentSession</span><span class="pn">,</span> <span class="ty">AgentEvent</span> <span class="pn">}</span> <span class="kw">from</span> <span class="str">'@haven/shared'</span><span class="pn">;</span></span>
+<span class="cl"></span>
+<span class="cl"><span class="kw">export class</span> <span class="ty">NativeAgentLoop</span> <span class="kw">implements</span> <span class="ty">AgentSession</span> <span class="pn">{</span></span>
+<span class="cl">  <span class="kw">constructor</span><span class="pn">(</span></span>
+<span class="cl">    <span class="kw">private</span> <span class="vr">router</span><span class="pn">:</span> <span class="ty">ModelRouter</span><span class="pn">,</span></span>
+<span class="cl">    <span class="kw">private</span> <span class="vr">tools</span><span class="pn">:</span> <span class="ty">ToolRegistry</span><span class="pn">,</span></span>
+<span class="cl">  <span class="pn">)</span> <span class="pn">{}</span></span>
+<span class="cl"></span>
+<span class="cl">  <span class="kw">async</span> <span class="pn">*</span><span class="fn">run</span><span class="pn">(</span><span class="vr">prompt</span><span class="pn">:</span> <span class="ty">string</span><span class="pn">):</span> <span class="ty">AsyncGenerator</span><span class="pn">&lt;</span><span class="ty">AgentEvent</span><span class="pn">&gt;</span> <span class="pn">{</span></span>
+<span class="cl hl">    <span class="kw">let</span> <span class="vr">messages</span> <span class="pn">=</span> <span class="vr">this</span><span class="pn">.</span><span class="fn">buildContext</span><span class="pn">(</span><span class="vr">prompt</span><span class="pn">);</span></span>
+<span class="cl hl"></span>
+<span class="cl hl">    <span class="kw">while</span> <span class="pn">(</span><span class="kw">true</span><span class="pn">)</span> <span class="pn">{</span></span>
+<span class="cl hl">      <span class="kw">const</span> <span class="vr">stream</span> <span class="pn">=</span> <span class="kw">await</span> <span class="vr">this</span><span class="pn">.</span><span class="vr">router</span><span class="pn">.</span><span class="fn">complete</span><span class="pn">(</span><span class="vr">messages</span><span class="pn">);</span></span>
+<span class="cl"></span>
+<span class="cl">      <span class="kw">for await</span> <span class="pn">(</span><span class="kw">const</span> <span class="vr">chunk</span> <span class="kw">of</span> <span class="vr">stream</span><span class="pn">)</span> <span class="pn">{</span></span>
+<span class="cl">        <span class="kw">yield</span> <span class="pn">{</span> <span class="vr">type</span><span class="pn">:</span> <span class="str">'token'</span><span class="pn">,</span> <span class="vr">data</span><span class="pn">:</span> <span class="vr">chunk</span> <span class="pn">};</span></span>
+<span class="cl">      <span class="pn">}</span></span>
+<span class="cl"></span>
+<span class="cl">      <span class="kw">const</span> <span class="vr">calls</span> <span class="pn">=</span> <span class="vr">stream</span><span class="pn">.</span><span class="fn">toolCalls</span><span class="pn">();</span></span>
+<span class="cl">      <span class="kw">if</span> <span class="pn">(</span><span class="vr">calls</span><span class="pn">.</span><span class="vr">length</span> <span class="pn">===</span> <span class="vr">0</span><span class="pn">)</span> <span class="kw">break</span><span class="pn">;</span> <span class="cm">// done</span></span>
+<span class="cl"></span>
+<span class="cl">      <span class="kw">for</span> <span class="pn">(</span><span class="kw">const</span> <span class="vr">call</span> <span class="kw">of</span> <span class="vr">calls</span><span class="pn">)</span> <span class="pn">{</span></span>
+<span class="cl">        <span class="kw">yield</span> <span class="pn">{</span> <span class="vr">type</span><span class="pn">:</span> <span class="str">'tool_start'</span><span class="pn">,</span> <span class="vr">data</span><span class="pn">:</span> <span class="vr">call</span> <span class="pn">};</span></span>
+<span class="cl">        <span class="kw">const</span> <span class="vr">result</span> <span class="pn">=</span> <span class="kw">await</span> <span class="vr">this</span><span class="pn">.</span><span class="vr">tools</span><span class="pn">.</span><span class="fn">execute</span><span class="pn">(</span><span class="vr">call</span><span class="pn">);</span></span>
+<span class="cl">        <span class="vr">messages</span><span class="pn">.</span><span class="fn">push</span><span class="pn">(</span><span class="vr">result</span><span class="pn">.</span><span class="fn">toMessage</span><span class="pn">());</span></span>
+<span class="cl">        <span class="kw">yield</span> <span class="pn">{</span> <span class="vr">type</span><span class="pn">:</span> <span class="str">'tool_end'</span><span class="pn">,</span> <span class="vr">data</span><span class="pn">:</span> <span class="vr">result</span> <span class="pn">};</span></span>
+<span class="cl">      <span class="pn">}</span></span>
+<span class="cl">    <span class="pn">}</span></span>
+<span class="cl">  <span class="pn">}</span></span>
+<span class="cl"><span class="pn">}</span></span></pre>
+    </div>
+  </div>
+
+  <div class="resizer" id="rzRight" title="Drag to resize · double-click to reset"></div>
+
+  <!-- AGENT PANEL -->
+  <div class="agent-col">
+    <div class="agent-header">
+      <span class="title">Agent</span>
+      <div class="harness-toggle">
+        <span class="on">Native</span><span>Claude Code</span><span>OpenCode</span>
+      </div>
+    </div>
+    <div class="chat">
+      <div class="msg user">
+        <div class="who">You</div>
+        <div class="body">Wire up the agent loop to emit tool_start / tool_end events over the WebSocket so the UI can render live tool calls.</div>
+      </div>
+      <div class="msg agent">
+        <div class="who">◆ Claude Fable 5</div>
+        <div class="body">I'll make the loop a generator that yields typed events, then bridge it to the WS channel. First, reading the current session handler:</div>
+        <div class="tool-call">
+          <div class="tc-head"><span class="tc-icon">▸</span> read_file <span style="color:var(--iron-400)">ws-handler.ts</span><span class="tc-status">✓ done</span></div>
+        </div>
+        <div class="body">The handler already has a per-session channel. Converting the loop to an async generator and piping events through:</div>
+        <div class="tool-call">
+          <div class="tc-head"><span class="tc-icon">▸</span> edit_file <span style="color:var(--iron-400)">agent-loop.ts</span><span class="tc-status">✓ applied</span></div>
+          <div class="tc-body"><span class="diff-del">- async run(prompt: string): Promise&lt;string&gt; {</span>
+<span class="diff-add">+ async *run(prompt: string): AsyncGenerator&lt;AgentEvent&gt; {</span>
+<span class="diff-add">+   let messages = this.buildContext(prompt);</span>
+<span class="diff-add">+   while (true) {</span></div>
+        </div>
+        <div class="body">Now the WS bridge just does <span style="color:var(--ember-hot)">for await</span> over the generator and forwards each event. Running typecheck<span class="streaming-cursor"></span></div>
+      </div>
+    </div>
+    <div class="composer">
+      <div class="box">
+        <textarea placeholder="Ask the agent… (@ to add file context)"></textarea>
+        <div class="row">
+          <span class="ctx-chip">@ agent-loop.ts</span>
+          <span class="ctx-chip">+ Add context</span>
+          <button class="send">Send ⏎</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <span class="item branch">⎇ main</span>
+  <span class="item"><span style="color:var(--warn)">● 2 modified</span></span>
+  <span class="item"><span style="color:var(--moss)">+ 1 added</span></span>
+  <span class="item agent-state"><span class="pip"></span>agent: streaming</span>
+  <div class="right">
+    <span class="item zoom-ctl">
+      <button onclick="zoom(-1)" title="Smaller">A−</button>
+      <span id="zoomVal">13px</span>
+      <button onclick="zoom(1)" title="Bigger">A+</button>
+    </span>
+    <span class="item">ws: connected</span>
+    <span class="item">tokens: 4,218 / $0.03</span>
+    <span class="item">TypeScript</span>
+    <span class="item">Ln 16, Col 42</span>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <div class="t-title">✓ Pushed to origin/main</div>
+  <div>3 files · "feat: agent loop event streaming"</div>
+</div>
+
+<script>
+function toggleModelMenu() {
+  document.getElementById('modelMenu').classList.toggle('open');
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.model-select')) {
+    document.getElementById('modelMenu').classList.remove('open');
+  }
+});
+function pickModel(el, name, provider) {
+  document.querySelectorAll('.model-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('modelName').textContent = name;
+  document.getElementById('modelProvider').textContent = provider;
+  document.getElementById('modelMenu').classList.remove('open');
+}
+/* ---- panel resizing ---- */
+const rootStyle = document.documentElement.style;
+const DEFAULTS = { sidebar: 240, agent: 380 };
+function setupResizer(el, opts) {
+  let startX = 0, startW = 0;
+  el.addEventListener('mousedown', (e) => {
+    startX = e.clientX;
+    startW = opts.get();
+    el.classList.add('dragging');
+    document.body.classList.add('resizing');
+    const onMove = (ev) => {
+      const delta = (ev.clientX - startX) * opts.dir;
+      const w = Math.min(opts.max, Math.max(opts.min, startW + delta));
+      opts.set(w);
+    };
+    const onUp = () => {
+      el.classList.remove('dragging');
+      document.body.classList.remove('resizing');
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    e.preventDefault();
+  });
+  el.addEventListener('dblclick', () => opts.set(opts.reset));
+}
+let sidebarW = DEFAULTS.sidebar, agentW = DEFAULTS.agent;
+setupResizer(document.getElementById('rzLeft'), {
+  dir: 1, min: 160, max: 480, reset: DEFAULTS.sidebar,
+  get: () => sidebarW,
+  set: (w) => { sidebarW = w; rootStyle.setProperty('--sidebar-w', w + 'px'); }
+});
+setupResizer(document.getElementById('rzRight'), {
+  dir: -1, min: 280, max: 640, reset: DEFAULTS.agent,
+  get: () => agentW,
+  set: (w) => { agentW = w; rootStyle.setProperty('--agent-w', w + 'px'); }
+});
+
+/* ---- editor font zoom ---- */
+let codeSize = 13;
+function zoom(d) {
+  codeSize = Math.min(20, Math.max(10, codeSize + d));
+  rootStyle.setProperty('--code-size', codeSize + 'px');
+  document.getElementById('zoomVal').textContent = codeSize + 'px';
+}
+/* Ctrl+scroll zoom inside the editor, like a real IDE */
+document.querySelector('.editor').addEventListener('wheel', (e) => {
+  if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }
+}, { passive: false });
+
+function doPush() {
+  const btn = document.getElementById('pushBtn');
+  const label = document.getElementById('pushLabel');
+  const icon = document.getElementById('pushIcon');
+  const count = document.getElementById('pushCount');
+  if (btn.classList.contains('pushing')) return;
+  btn.classList.add('pushing');
+  label.textContent = 'Pushing';
+  icon.textContent = '◌';
+  let dots = 0;
+  const iv = setInterval(() => {
+    dots = (dots + 1) % 4;
+    label.textContent = 'Pushing' + '.'.repeat(dots);
+  }, 250);
+  setTimeout(() => {
+    clearInterval(iv);
+    btn.classList.remove('pushing');
+    btn.classList.add('pushed');
+    icon.textContent = '✓';
+    label.textContent = 'Pushed';
+    count.textContent = '0';
+    const toast = document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(() => {
+      toast.classList.remove('show');
+      btn.classList.remove('pushed');
+      icon.textContent = '⇪';
+      label.textContent = 'Push';
+      count.textContent = '3';
+    }, 2800);
+  }, 1600);
+}
+</script>
+</body>
+</html>

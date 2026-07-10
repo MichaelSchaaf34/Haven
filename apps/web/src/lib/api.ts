@@ -1,0 +1,44 @@
+import type { GitStatus, Project, Session, TreeNode } from '@haven/shared';
+
+/** Thin typed fetch layer — every call goes through the Vite proxy to Fastify. */
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail = typeof body.error === 'string' ? body.error : JSON.stringify(body.error);
+    } catch {
+      /* keep statusText */
+    }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => request<{ ok: boolean }>('/api/health'),
+  projects: () => request<Project[]>('/api/projects'),
+  addProject: (name: string, path: string) =>
+    request<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ name, path }) }),
+  tree: (projectId: string) => request<TreeNode[]>(`/api/projects/${projectId}/tree`),
+  file: (projectId: string, path: string) =>
+    request<{ path: string; content: string }>(
+      `/api/projects/${projectId}/file?path=${encodeURIComponent(path)}`,
+    ),
+  createSession: (projectId: string, modelId: string) =>
+    request<Session>('/api/sessions', {
+      method: 'POST',
+      body: JSON.stringify({ projectId, modelId, engine: 'native' }),
+    }),
+  gitStatus: (projectId: string) => request<GitStatus>(`/api/git/${projectId}/status`),
+  push: (projectId: string, message: string) =>
+    request<{ committed: boolean; pushed: boolean }>(`/api/git/${projectId}/push`, {
+      method: 'POST',
+      body: JSON.stringify({ message, stageAll: true }),
+    }),
+};
