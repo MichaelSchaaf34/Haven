@@ -15,12 +15,14 @@ A milestone is DONE only when all boxes are checked, tests pass, and the demo wo
 - **Demo:** `pnpm dev` → page loads, health check green, WS echo round-trips.
 
 ## M1 — Auth
-- [ ] Better Auth wired to Fastify + Drizzle/SQLite
-- [ ] Login screen: Continue with Google, Continue with GitHub, email one-time code
-- [ ] Sessions via httpOnly + Secure + SameSite=Lax cookie; no tokens in localStorage
-- [ ] Auth middleware: every /api and WS route rejects unauthenticated requests
-- [ ] Rate limiting on auth endpoints; CSRF protection enabled
-- [ ] Tests: protected route 401 when signed out, 200 when signed in
+- [x] Better Auth wired to Fastify + Drizzle/SQLite
+- [x] Login screen: Continue with Google, Continue with GitHub, email one-time code
+      (dev OTP prints to the pnpm dev terminal; social buttons activate once
+      GOOGLE_/GITHUB_CLIENT_ID+SECRET are set in .env; SMTP delivery is a config drop-in)
+- [x] Sessions via httpOnly + SameSite=Lax cookie; no tokens in localStorage (Secure flag arrives with TLS/hosting)
+- [x] Auth middleware: every /api and WS route rejects unauthenticated requests
+- [x] Rate limiting on auth endpoints; CSRF via Better Auth trusted-origin checks
+- [x] Tests: protected route 401 when signed out, 200 when signed in (real email-OTP flow in tests)
 - **Demo:** signed out → walled off; sign in with each method → you're in.
 
 ## M2 — Workspace viewer

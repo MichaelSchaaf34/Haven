@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
-import Fastify from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -15,25 +16,83 @@ import {
   type DirListing,
   type WsServerMessage,
 } from '@haven/shared';
-import { DEV_USER_ID, ensureDevUser } from './auth/dev-user';
+import { createAuth } from './auth/auth';
 import { config } from './config';
 import { createDb, schema, type Db } from './db/client';
 import { SessionManager } from './agent/session-manager';
 import { GitService } from './services/git';
 import { buildTree, readProjectFile } from './services/workspace';
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set by the auth guard for every authenticated request. */
+    userId: string;
+  }
+}
+
 /**
  * buildApp is separate from the listen() entry point so tests can spin the
  * whole HTTP surface up in-process with an isolated database.
  */
-export async function buildApp(opts: { db?: Db } = {}) {
+export async function buildApp(
+  opts: { db?: Db; otpSink?: (email: string, otp: string) => void } = {},
+) {
   const db = opts.db ?? createDb();
-  ensureDevUser(db);
+  const auth = createAuth(db, opts.otpSink);
   const sessions = new SessionManager(db);
 
-  const app = Fastify({ logger: { level: 'info', redact: ['req.headers.authorization'] } });
+  const app = Fastify({
+    logger: { level: 'info', redact: ['req.headers.authorization', 'req.headers.cookie'] },
+  });
   await app.register(cors, { origin: true, credentials: true });
   await app.register(websocket);
+  // blunt-instrument rate limiting; the auth catchall below gets a tighter cap
+  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  app.decorateRequest('userId', '');
+
+  const toWebHeaders = (req: FastifyRequest) => {
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string') headers.append(k, v);
+      else if (Array.isArray(v)) for (const item of v) headers.append(k, item);
+    }
+    return headers;
+  };
+
+  // ---- Better Auth handler (M1) ---------------------------------------------
+  // Better Auth speaks web-standard Request/Response; this catchall bridges
+  // Fastify to it. Everything under /api/auth/* (OAuth callbacks, email OTP,
+  // session management) is served by Better Auth itself.
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/api/auth/*',
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    handler: async (req, reply) => {
+      const url = new URL(req.url, config.betterAuthUrl);
+      const request = new Request(url.toString(), {
+        method: req.method,
+        headers: toWebHeaders(req),
+        body: req.body ? JSON.stringify(req.body) : undefined,
+      });
+      const response = await auth.handler(request);
+      reply.status(response.status);
+      response.headers.forEach((value, key) => void reply.header(key, value));
+      reply.send(response.body ? await response.text() : null);
+    },
+  });
+
+  // ---- auth guard -------------------------------------------------------------
+  // Golden rule (CLAUDE.md): every HTTP and WS route requires a session.
+  // Only the auth endpoints themselves and the health probe stay open.
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.url.startsWith('/api/auth/') || req.url === '/api/health') return;
+    if (!req.url.startsWith('/api/') && !req.url.startsWith('/ws/')) return;
+    const session = await auth.api.getSession({ headers: toWebHeaders(req) });
+    if (!session) {
+      return reply.code(401).send({ error: 'sign in required' });
+    }
+    req.userId = session.user.id;
+  });
 
   const getProject = (id: string) =>
     db.select().from(schema.projects).where(eq(schema.projects.id, id)).get();
@@ -42,11 +101,11 @@ export async function buildApp(opts: { db?: Db } = {}) {
   app.get('/api/health', async () => ({ ok: true, name: 'haven', time: new Date().toISOString() }));
 
   // ---- projects ------------------------------------------------------------
-  app.get('/api/projects', async () => {
+  app.get('/api/projects', async (req) => {
     return db
       .select()
       .from(schema.projects)
-      .where(eq(schema.projects.userId, DEV_USER_ID))
+      .where(eq(schema.projects.userId, req.userId))
       .all();
   });
 
@@ -59,7 +118,7 @@ export async function buildApp(opts: { db?: Db } = {}) {
     }
     const project = {
       id: randomUUID(),
-      userId: DEV_USER_ID,
+      userId: req.userId,
       name: body.data.name,
       path: abs,
       lastOpenedAt: new Date().toISOString(),
@@ -163,7 +222,7 @@ export async function buildApp(opts: { db?: Db } = {}) {
     }
     const session = {
       id: randomUUID(),
-      userId: DEV_USER_ID,
+      userId: req.userId,
       projectId: body.data.projectId,
       engine: body.data.engine,
       modelId: body.data.modelId ?? config.defaultModel,

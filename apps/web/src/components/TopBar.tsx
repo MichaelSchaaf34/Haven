@@ -15,6 +15,8 @@ interface Props {
   onModel: (m: ModelInfo) => void;
   dirtyCount: number;
   onPush: () => Promise<void>;
+  userName: string;
+  onSignOut: () => void;
 }
 
 type PushState = 'idle' | 'pushing' | 'pushed';
@@ -159,6 +161,16 @@ export function TopBar(props: Props) {
             ))}
           </div>
         )}
+      </div>
+
+      <div
+        className="user-chip"
+        title="Sign out"
+        onClick={props.onSignOut}
+      >
+        <span className="dot" />
+        {props.userName}
+        <span className="out">⏻</span>
       </div>
 
       <button className={`push-btn ${pushState}`} onClick={doPush}>

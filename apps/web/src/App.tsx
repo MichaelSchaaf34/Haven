@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GitStatus, Project } from '@haven/shared';
 import { EditorView } from './components/EditorView';
+import { LoginScreen } from './components/LoginScreen';
 import { ProjectPicker } from './components/ProjectPicker';
 import { StatusBar } from './components/StatusBar';
 import { TerminalsView } from './components/TerminalsView';
 import { TopBar, type ViewName } from './components/TopBar';
 import { useAgentSocket, type ChatMsg } from './hooks/useAgentSocket';
 import { api } from './lib/api';
+import { authClient } from './lib/auth-client';
 import { dbMessagesToChat, totalTokens } from './lib/chat';
 import { DEFAULT_MODEL, type ModelInfo } from './lib/models';
 
@@ -22,6 +24,8 @@ interface ActiveSession {
 }
 
 export default function App() {
+  // M1: the whole app sits behind the session wall
+  const { data: authSession, isPending: authPending } = authClient.useSession();
   const [view, setView] = useState<ViewName>('editor');
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
@@ -36,8 +40,9 @@ export default function App() {
 
   const agent = useAgentSocket(session?.id ?? null, session?.seed);
 
-  // ---- bootstrap: load projects, restore the most recently opened ----------
+  // ---- bootstrap: load projects once signed in ------------------------------
   useEffect(() => {
+    if (!authSession) return;
     api
       .projects()
       .then((list) => {
@@ -45,7 +50,7 @@ export default function App() {
         if (list.length > 0) setProject(list[list.length - 1]);
       })
       .catch(() => setProjects([]));
-  }, []);
+  }, [authSession]);
 
   // ---- one agent session per (project, model) pair --------------------------
   // Reuse the newest matching session and restore its conversation from the
@@ -140,6 +145,10 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // signed out → the wall; while the session check runs, show nothing jarring
+  if (authPending) return <div className="login-wrap" />;
+  if (!authSession) return <LoginScreen />;
+
   return (
     <>
       <TopBar
@@ -153,6 +162,11 @@ export default function App() {
         onModel={setModel}
         dirtyCount={dirtyCount}
         onPush={push}
+        userName={authSession.user.name || authSession.user.email}
+        onSignOut={async () => {
+          await authClient.signOut();
+          window.location.reload();
+        }}
       />
 
       {view === 'editor' ? (

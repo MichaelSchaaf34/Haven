@@ -24,7 +24,12 @@ export function createDb(dbPath = config.dbPath) {
 
   const migrationsFolder = path.resolve(__dirname, '../../drizzle');
   if (fs.existsSync(migrationsFolder)) {
+    // Table-recreate migrations drop/rename parent tables; FK enforcement
+    // must be off while they run, and the PRAGMA inside a migration file is
+    // a no-op mid-transaction — so toggle it out here, before the transaction.
+    sqlite.pragma('foreign_keys = OFF');
     migrate(db, { migrationsFolder });
+    sqlite.pragma('foreign_keys = ON');
   }
   return db;
 }

@@ -46,8 +46,10 @@ haven/
 ## Status (see ROADMAP.md for the full checklists)
 
 - **M0 skeleton** — ✅ monorepo, health check, WS echo, SQLite + Drizzle, tests
-- **M1 auth** — ⏳ dev-user stub in place (`userId` on every table already); Better Auth next
-- **M2 workspace viewer** — ✅ project by path, file tree, Monaco read-only viewing
+- **M1 auth** — ✅ Better Auth: email one-time code works out of the box (dev code prints
+  to the `pnpm dev` terminal); Google/GitHub buttons activate when you add OAuth
+  credentials to `.env`; every API + WS route requires a session
+- **M2 workspace viewer** — ✅ project by path (folder-picker UI), file tree, Monaco read-only viewing
 - **M3 native agent loop** — ✅ OpenRouter + tools (read/write/edit/list/grep/glob/run_command),
   streaming tool calls over one WS channel per session, abort
 - **M4+** — voice, model profiles CRUD, git panel, harness adapters, MCP server, hardening

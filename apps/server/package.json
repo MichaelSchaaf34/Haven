@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
+    "@fastify/rate-limit": "^11.1.0",
     "@fastify/websocket": "^11.0.2",
     "@haven/shared": "workspace:*",
+    "better-auth": "^1.6.23",
     "better-sqlite3": "^11.8.1",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.38.4",

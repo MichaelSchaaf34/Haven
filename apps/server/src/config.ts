@@ -17,6 +17,16 @@ export const config = {
     (process.env.DATABASE_URL ?? 'file:./data/haven.db').replace(/^file:/, ''),
   ),
   openrouterApiKey: process.env.OPENROUTER_API_KEY ?? '',
+  betterAuthUrl: process.env.BETTER_AUTH_URL ?? 'http://localhost:3001',
+  betterAuthSecret:
+    process.env.BETTER_AUTH_SECRET ??
+    // dev fallback so a fresh clone boots; anything real must set its own
+    (console.warn('[haven] BETTER_AUTH_SECRET not set — using an insecure dev secret'),
+    'haven-dev-secret-do-not-use-in-production'),
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+  githubClientId: process.env.GITHUB_CLIENT_ID ?? '',
+  githubClientSecret: process.env.GITHUB_CLIENT_SECRET ?? '',
   /** M3 rule: one hardcoded default model via OpenRouter; M5 makes this a picker. */
   defaultModel: process.env.DEFAULT_MODEL ?? 'anthropic/claude-sonnet-4.5',
   githubToken: process.env.GITHUB_TOKEN ?? '',

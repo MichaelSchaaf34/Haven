@@ -7,12 +7,36 @@ import { createDb } from './db/client';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let repoDir: string;
+let cookie: string; // authenticated session cookie shared by the suite
+let lastOtp = '';
+
+/** Sign in for real through the email-OTP flow and return the session cookie. */
+async function signIn(email: string): Promise<string> {
+  const send = await app.inject({
+    method: 'POST',
+    url: '/api/auth/email-otp/send-verification-otp',
+    payload: { email, type: 'sign-in' },
+  });
+  expect(send.statusCode).toBe(200);
+  const verify = await app.inject({
+    method: 'POST',
+    url: '/api/auth/sign-in/email-otp',
+    payload: { email, otp: lastOtp },
+  });
+  expect(verify.statusCode).toBe(200);
+  const setCookie = verify.headers['set-cookie'];
+  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie ?? ''];
+  // keep just the name=value pairs for replay on subsequent requests
+  return cookies.map((c) => c.split(';')[0]).join('; ');
+}
 
 beforeAll(async () => {
-  // in-memory DB keeps tests isolated from the dev database
-  app = await buildApp({ db: createDb(':memory:') });
+  // in-memory DB keeps tests isolated from the dev database; otpSink lets the
+  // test read the one-time code instead of an inbox
+  app = await buildApp({ db: createDb(':memory:'), otpSink: (_e, otp) => (lastOtp = otp) });
   repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'haven-app-'));
   fs.writeFileSync(path.join(repoDir, 'hello.txt'), 'hi from haven\n');
+  cookie = await signIn('michael@haven.test');
 });
 
 afterAll(async () => {
@@ -28,22 +52,54 @@ describe('M0 health', () => {
   });
 });
 
+describe('M1 auth wall', () => {
+  it('rejects unauthenticated API requests with 401', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/projects' });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('accepts the same request with a session cookie', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/projects',
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('reports the signed-in user on the session endpoint', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/auth/get-session',
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user.email).toBe('michael@haven.test');
+  });
+});
+
 describe('projects + workspace', () => {
   it('registers a project and serves its tree and files', async () => {
     const created = await app.inject({
       method: 'POST',
       url: '/api/projects',
+      headers: { cookie },
       payload: { name: 'demo', path: repoDir },
     });
     expect(created.statusCode).toBe(200);
     const project = created.json();
 
-    const tree = await app.inject({ method: 'GET', url: `/api/projects/${project.id}/tree` });
+    const tree = await app.inject({
+      method: 'GET',
+      url: `/api/projects/${project.id}/tree`,
+      headers: { cookie },
+    });
     expect(tree.json().some((n: { name: string }) => n.name === 'hello.txt')).toBe(true);
 
     const file = await app.inject({
       method: 'GET',
       url: `/api/projects/${project.id}/file?path=hello.txt`,
+      headers: { cookie },
     });
     expect(file.json().content).toContain('hi from haven');
   });
@@ -52,6 +108,7 @@ describe('projects + workspace', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/projects',
+      headers: { cookie },
       payload: { name: 'bad', path: path.join(repoDir, 'does-not-exist') },
     });
     expect(res.statusCode).toBe(400);
@@ -61,12 +118,14 @@ describe('projects + workspace', () => {
     const created = await app.inject({
       method: 'POST',
       url: '/api/projects',
+      headers: { cookie },
       payload: { name: 'guarded', path: repoDir },
     });
     const project = created.json();
     const res = await app.inject({
       method: 'GET',
       url: `/api/projects/${project.id}/file?path=${encodeURIComponent('../../etc/passwd')}`,
+      headers: { cookie },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -78,6 +137,7 @@ describe('filesystem browsing (folder picker)', () => {
     const res = await app.inject({
       method: 'GET',
       url: `/api/fs/dirs?path=${encodeURIComponent(repoDir)}`,
+      headers: { cookie },
     });
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -91,6 +151,7 @@ describe('filesystem browsing (folder picker)', () => {
     const res = await app.inject({
       method: 'GET',
       url: `/api/fs/dirs?path=${encodeURIComponent(path.join(repoDir, 'hello.txt'))}`,
+      headers: { cookie },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -102,19 +163,25 @@ describe('sessions', () => {
       await app.inject({
         method: 'POST',
         url: '/api/projects',
+        headers: { cookie },
         payload: { name: 'sess', path: repoDir },
       })
     ).json();
     const created = await app.inject({
       method: 'POST',
       url: '/api/sessions',
+      headers: { cookie },
       payload: { projectId: proj.id, title: 'first' },
     });
     expect(created.statusCode).toBe(200);
     const session = created.json();
     expect(session.engine).toBe('native');
 
-    const fetched = await app.inject({ method: 'GET', url: `/api/sessions/${session.id}` });
+    const fetched = await app.inject({
+      method: 'GET',
+      url: `/api/sessions/${session.id}`,
+      headers: { cookie },
+    });
     expect(fetched.json().messages).toEqual([]);
   });
 });
