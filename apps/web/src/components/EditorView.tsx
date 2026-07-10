@@ -1,3 +1,4 @@
+import '../lib/monaco-setup';
 import Editor, { type OnMount } from '@monaco-editor/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Project, TreeNode } from '@haven/shared';
