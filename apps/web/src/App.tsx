@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GitStatus, Project } from '@haven/shared';
 import { EditorView } from './components/EditorView';
+import { ProjectPicker } from './components/ProjectPicker';
 import { StatusBar } from './components/StatusBar';
 import { TerminalsView } from './components/TerminalsView';
 import { TopBar, type ViewName } from './components/TopBar';
-import { useAgentSocket } from './hooks/useAgentSocket';
+import { useAgentSocket, type ChatMsg } from './hooks/useAgentSocket';
 import { api } from './lib/api';
+import { dbMessagesToChat, totalTokens } from './lib/chat';
 import { DEFAULT_MODEL, type ModelInfo } from './lib/models';
 
 interface Toast {
@@ -14,19 +16,25 @@ interface Toast {
   error?: boolean;
 }
 
+interface ActiveSession {
+  id: string;
+  seed: { messages: ChatMsg[]; tokens: number };
+}
+
 export default function App() {
   const [view, setView] = useState<ViewName>('editor');
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [model, setModel] = useState<ModelInfo>(DEFAULT_MODEL);
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [session, setSession] = useState<ActiveSession | null>(null);
   const [git, setGit] = useState<GitStatus | null>(null);
   const [fontSize, setFontSize] = useState(13);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
-  const agent = useAgentSocket(sessionId);
+  const agent = useAgentSocket(session?.id ?? null, session?.seed);
 
   // ---- bootstrap: load projects, restore the most recently opened ----------
   useEffect(() => {
@@ -40,12 +48,34 @@ export default function App() {
   }, []);
 
   // ---- one agent session per (project, model) pair --------------------------
+  // Reuse the newest matching session and restore its conversation from the
+  // DB (M3: reload restores the conversation); only create when none exists.
   useEffect(() => {
-    if (!project) return setSessionId(null);
-    api
-      .createSession(project.id, model.id)
-      .then((s) => setSessionId(s.id))
-      .catch(() => setSessionId(null));
+    if (!project) return setSession(null);
+    let cancelled = false;
+    (async () => {
+      try {
+        const existing = await api.sessions(project.id);
+        const match = existing
+          .filter((s) => s.engine === 'native' && s.modelId === model.id)
+          .at(-1);
+        const s = match ?? (await api.createSession(project.id, model.id));
+        const detail = await api.session(s.id);
+        if (cancelled) return;
+        setSession({
+          id: s.id,
+          seed: {
+            messages: dbMessagesToChat(detail.messages),
+            tokens: totalTokens(detail.messages),
+          },
+        });
+      } catch {
+        if (!cancelled) setSession(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [project, model]);
 
   // ---- git status: refresh on project change + light polling ----------------
@@ -63,16 +93,14 @@ export default function App() {
     return () => clearInterval(iv);
   }, [refreshGit]);
 
-  const addProject = async () => {
-    // prototype-level input; a real dialog lands with the settings UI
-    const path = window.prompt('Absolute path of the repo to open:');
-    if (!path) return;
-    const guessedName = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? 'project';
-    const name = window.prompt('Project name:', guessedName) ?? guessedName;
+  const addProject = () => setPickerOpen(true);
+
+  const onPickFolder = async (name: string, path: string) => {
     try {
       const p = await api.addProject(name, path);
       setProjects((prev) => [...prev, p]);
       setProject(p);
+      setPickerOpen(false);
     } catch (err) {
       setToast({
         title: '✗ Could not add project',
@@ -152,6 +180,8 @@ export default function App() {
       ) : (
         <TerminalsView />
       )}
+
+      {pickerOpen && <ProjectPicker onPick={onPickFolder} onClose={() => setPickerOpen(false)} />}
 
       {toast && (
         <div className={`toast ${toast.error ? 'error' : ''}`}>

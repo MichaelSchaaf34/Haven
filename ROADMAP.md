@@ -37,7 +37,7 @@ A milestone is DONE only when all boxes are checked, tests pass, and the demo wo
 - [x] Loop: model → tool calls → execute → results → repeat until done/abort
 - [x] WS streaming: text deltas + visible tool calls/results in the chat UI
 - [x] Abort button actually cancels mid-run
-- [ ] Sessions + messages persisted; reload restores the conversation (persisted server-side; UI restore still to wire)
+- [x] Sessions + messages persisted; reload restores the conversation
 - [x] Tests: tool dispatcher (valid call, unknown tool, bad args, path escape)
 - **Demo:** "add a badge to the README" → watch tools fire → file changed on disk.
 

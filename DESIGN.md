@@ -9,7 +9,8 @@ interaction; open them in a browser. (They carry the old HAVEN wordmark — swap
 - `terminals-prototype.html` — multi-session terminal grid
 
 ## Type
-- **Code / body / terminal:** IBM Plex Mono (300–600). Base 13px, editor zoomable 10–20px
+- **Code / body / terminal:** JetBrains Mono (300–600) — trialing; was IBM Plex Mono and the
+  final font is still an open decision. Base 13px, editor zoomable 10–20px
   (A−/A+ control in status bar + Ctrl+scroll in editor).
 - **Display (logo, buttons, panel labels, tabs):** Chakra Petch (400–700). Panel labels are
   10px uppercase, letter-spacing .18em.

@@ -168,7 +168,7 @@ export function EditorView(props: Props) {
               options={{
                 readOnly: true, // M2 scope: viewing; the agent does the editing
                 fontSize: props.fontSize,
-                fontFamily: "'IBM Plex Mono', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,
                 renderLineHighlight: 'all',

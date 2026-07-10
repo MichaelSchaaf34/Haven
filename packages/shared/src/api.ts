@@ -18,6 +18,23 @@ export const CreateProjectSchema = z.object({
 });
 export type CreateProject = z.infer<typeof CreateProjectSchema>;
 
+// ---- Filesystem browsing (the "add project" folder picker) ----------------
+
+/**
+ * One level of the local filesystem, for picking a project folder.
+ * `path: null` means the Windows drive-list level (C:\, D:\ …).
+ */
+export interface DirListing {
+  path: string | null;
+  parent: string | null;
+  sep: '/' | '\\';
+  dirs: { name: string; path: string }[];
+}
+
+export const BrowseQuerySchema = z.object({
+  path: z.string().optional(),
+});
+
 // ---- Workspace -----------------------------------------------------------
 
 /** One node of a project file tree. Directories carry children. */

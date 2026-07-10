@@ -72,6 +72,30 @@ describe('projects + workspace', () => {
   });
 });
 
+describe('filesystem browsing (folder picker)', () => {
+  it('lists only directories one level at a time', async () => {
+    fs.mkdirSync(path.join(repoDir, 'sub'), { recursive: true });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/fs/dirs?path=${encodeURIComponent(repoDir)}`,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.path).toBe(repoDir);
+    expect(body.dirs.some((d: { name: string }) => d.name === 'sub')).toBe(true);
+    // hello.txt is a file — must not appear in a directory listing
+    expect(body.dirs.some((d: { name: string }) => d.name === 'hello.txt')).toBe(false);
+  });
+
+  it('rejects paths that are not directories', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/fs/dirs?path=${encodeURIComponent(path.join(repoDir, 'hello.txt'))}`,
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
 describe('sessions', () => {
   it('creates a session and lists it with messages', async () => {
     const proj = (

@@ -1,4 +1,11 @@
-import type { GitStatus, Project, Session, TreeNode } from '@haven/shared';
+import type {
+  DirListing,
+  GitStatus,
+  Message,
+  Project,
+  Session,
+  TreeNode,
+} from '@haven/shared';
 
 /** Thin typed fetch layer — every call goes through the Vite proxy to Fastify. */
 
@@ -30,6 +37,11 @@ export const api = {
     request<{ path: string; content: string }>(
       `/api/projects/${projectId}/file?path=${encodeURIComponent(path)}`,
     ),
+  browseDirs: (path?: string) =>
+    request<DirListing>(`/api/fs/dirs${path ? `?path=${encodeURIComponent(path)}` : ''}`),
+  sessions: (projectId: string) =>
+    request<Session[]>(`/api/sessions?projectId=${encodeURIComponent(projectId)}`),
+  session: (id: string) => request<Session & { messages: Message[] }>(`/api/sessions/${id}`),
   createSession: (projectId: string, modelId: string) =>
     request<Session>('/api/sessions', {
       method: 'POST',

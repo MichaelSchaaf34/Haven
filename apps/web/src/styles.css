@@ -21,7 +21,8 @@
   --steel-blue: #6ba4c8;
   --moss: #8fb85c;
   --warn: #e0b34c;
-  --mono: 'IBM Plex Mono', monospace;
+  /* trialing JetBrains Mono (was IBM Plex Mono) — font choice not final */
+  --mono: 'JetBrains Mono', monospace;
   --display: 'Chakra Petch', sans-serif;
   --sidebar-w: 240px;
   --agent-w: 380px;
@@ -553,6 +554,76 @@ body.resizing * { pointer-events: none; }
   font-size: 11px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px;
 }
 .toast.error .t-title { color: #c96a5a; }
+
+/* ============ ADD-PROJECT PICKER ============ */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.55);
+  z-index: 150;
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn .15s ease-out;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.picker {
+  width: 560px; max-width: calc(100vw - 40px);
+  background: var(--iron-850);
+  border: 1px solid var(--iron-600);
+  box-shadow: 0 24px 80px rgba(0,0,0,.7), 0 0 0 1px rgba(255,107,26,.06);
+  display: flex; flex-direction: column;
+  animation: dropIn .18s ease-out;
+}
+.picker-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--iron-750);
+}
+.picker-head .title {
+  font-family: var(--display); font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .18em; color: var(--ember);
+}
+.picker-head .x { background: none; border: none; color: var(--iron-400); cursor: pointer; font-size: 12px; }
+.picker-head .x:hover { color: var(--ember-hot); }
+.picker-path { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--iron-750); }
+.picker-path input {
+  flex: 1; background: var(--iron-900); border: 1px solid var(--iron-700);
+  color: var(--iron-100); font-family: var(--mono); font-size: 12px; padding: 6px 10px; outline: none;
+}
+.picker-path input:focus { border-color: var(--ember-dim); }
+.picker-path button {
+  background: var(--iron-800); border: 1px solid var(--iron-600); color: var(--iron-200);
+  font-family: var(--display); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  padding: 0 14px; cursor: pointer;
+}
+.picker-path button:hover { border-color: var(--ember); color: var(--ember-hot); }
+.picker-list { height: 300px; overflow-y: auto; padding: 6px 0; }
+.picker-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 16px; cursor: pointer; font-size: 12.5px; color: var(--iron-200);
+  transition: all .1s;
+}
+.picker-row:hover { background: var(--iron-800); color: var(--ember-hot); }
+.picker-row .icon { color: var(--iron-400); font-size: 11px; width: 14px; }
+.picker-row.up { color: var(--iron-400); }
+.picker-empty { padding: 14px 16px; color: var(--iron-400); font-size: 12px; }
+.picker-foot {
+  display: flex; gap: 10px; align-items: center;
+  padding: 12px 16px; border-top: 1px solid var(--iron-750);
+}
+.picker-foot .sel {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--ember-hot); font-size: 11.5px;
+}
+.picker-foot .name {
+  width: 130px; background: var(--iron-900); border: 1px solid var(--iron-700);
+  color: var(--iron-100); font-family: var(--mono); font-size: 12px; padding: 6px 10px; outline: none;
+}
+.picker-foot .pick {
+  background: var(--ember); border: none; color: #fff;
+  font-family: var(--display); font-weight: 700; font-size: 11px;
+  letter-spacing: .08em; text-transform: uppercase; padding: 8px 14px; cursor: pointer;
+}
+.picker-foot .pick:hover { box-shadow: 0 0 14px rgba(255,107,26,.5); }
+.picker-foot .pick:disabled { background: var(--iron-700); color: var(--iron-400); cursor: not-allowed; box-shadow: none; }
 
 /* ============ TERMINALS VIEW ============ */
 .layout-presets { display: flex; gap: 6px; align-items: center; }

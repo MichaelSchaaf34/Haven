@@ -13,8 +13,9 @@ export interface ChatMsg {
 /**
  * One WebSocket channel per agent session (BLUEPRINT rule). Translates the
  * AgentEvent stream into renderable chat messages and tracks running state.
+ * `seed` is the persisted conversation restored from the DB on reload.
  */
-export function useAgentSocket(sessionId: string | null) {
+export function useAgentSocket(sessionId: string | null, seed?: { messages: ChatMsg[]; tokens: number }) {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [running, setRunning] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -22,6 +23,9 @@ export function useAgentSocket(sessionId: string | null) {
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
+    setMessages(seed?.messages ?? []);
+    setTokens(seed?.tokens ?? 0);
+    setRunning(false);
     if (!sessionId) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${proto}://${location.host}/ws/sessions/${sessionId}`);

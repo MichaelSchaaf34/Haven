@@ -6,11 +6,13 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { desc, eq } from 'drizzle-orm';
 import {
+  BrowseQuerySchema,
   CommitSchema,
   CreateProjectSchema,
   CreateSessionSchema,
   FileQuerySchema,
   WsClientMessageSchema,
+  type DirListing,
   type WsServerMessage,
 } from '@haven/shared';
 import { DEV_USER_ID, ensureDevUser } from './auth/dev-user';
@@ -66,6 +68,55 @@ export async function buildApp(opts: { db?: Db } = {}) {
     return project;
   });
 
+  // ---- filesystem browsing (the "add project" folder picker) ------------------
+  // Lists DIRECTORIES ONLY, one level at a time, so the UI can offer a
+  // click-through picker — a browser can't hand us a native folder dialog's
+  // absolute path, but the server runs on the same machine, so it browses.
+  app.get('/api/fs/dirs', async (req, reply) => {
+    const q = BrowseQuerySchema.safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: q.error.issues });
+    const sep = path.sep as DirListing['sep'];
+
+    // No path → top level. On Windows that's the drive list; elsewhere "/".
+    if (!q.data.path) {
+      if (process.platform === 'win32') {
+        const drives = Array.from({ length: 26 }, (_, i) => `${String.fromCharCode(65 + i)}:\\`)
+          .filter((d) => fs.existsSync(d));
+        return {
+          path: null,
+          parent: null,
+          sep,
+          dirs: drives.map((d) => ({ name: d, path: d })),
+        } satisfies DirListing;
+      }
+      return listDirs('/', sep);
+    }
+
+    const abs = path.resolve(q.data.path);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) {
+      return reply.code(400).send({ error: `not a directory: ${abs}` });
+    }
+    return listDirs(abs, sep);
+  });
+
+  function listDirs(abs: string, sep: DirListing['sep']): DirListing {
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(abs, { withFileTypes: true });
+    } catch {
+      // unreadable (permissions) — show it empty rather than erroring the picker
+    }
+    const dirs = entries
+      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules')
+      .map((e) => ({ name: e.name, path: path.join(abs, e.name) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const parentDir = path.dirname(abs);
+    // At a drive root (C:\) or "/", dirname returns the path itself — that
+    // means "up" leaves the tree: drive list on Windows, nothing on POSIX.
+    const parent = parentDir === abs ? (process.platform === 'win32' ? '' : null) : parentDir;
+    return { path: abs, parent, sep, dirs };
+  }
+
   // ---- workspace -------------------------------------------------------------
   app.get('/api/projects/:id/tree', async (req, reply) => {
     const { id } = req.params as { id: string };
@@ -94,6 +145,16 @@ export async function buildApp(opts: { db?: Db } = {}) {
   });
 
   // ---- sessions --------------------------------------------------------------
+  app.get('/api/sessions', async (req, reply) => {
+    const { projectId } = req.query as { projectId?: string };
+    if (!projectId) return reply.code(400).send({ error: 'projectId query is required' });
+    return db
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.projectId, projectId))
+      .all();
+  });
+
   app.post('/api/sessions', async (req, reply) => {
     const body = CreateSessionSchema.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: body.error.issues });
