@@ -750,6 +750,44 @@ body.resizing * { pointer-events: none; }
 .picker-foot .pick:hover { box-shadow: 0 0 14px rgba(255,107,26,.5); }
 .picker-foot .pick:disabled { background: var(--iron-700); color: var(--iron-400); cursor: not-allowed; box-shadow: none; }
 
+/* ============ MODEL MANAGER (M5) ============ */
+.picker.mm { width: 620px; }
+.mm-list { height: 340px; }
+.mm-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--iron-800);
+}
+.mm-row:hover { background: var(--iron-800); }
+.mm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mm-main .m-name { color: var(--iron-100); font-size: 12.5px; display: flex; gap: 8px; align-items: center; }
+.mm-main .m-meta { color: var(--iron-400); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-default {
+  font-size: 9px; text-transform: uppercase; letter-spacing: .08em;
+  border: 1px solid var(--ember); color: var(--ember-hot); padding: 1px 6px;
+}
+.mm-actions { display: flex; gap: 4px; }
+.mm-actions button {
+  background: transparent; border: 1px solid transparent; color: var(--iron-400);
+  font-family: var(--mono); font-size: 12px; width: 24px; height: 22px; cursor: pointer;
+  transition: all .12s;
+}
+.mm-actions button:hover { color: var(--ember-hot); border-color: var(--iron-600); }
+.mm-form { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto; }
+.mm-form label {
+  display: flex; flex-direction: column; gap: 4px;
+  font-family: var(--display); font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .14em; color: var(--iron-400);
+}
+.mm-form input, .mm-form select {
+  background: var(--iron-900); border: 1px solid var(--iron-700);
+  color: var(--iron-100); font-family: var(--mono); font-size: 12px;
+  padding: 7px 10px; outline: none;
+}
+.mm-form input:focus, .mm-form select:focus { border-color: var(--ember-dim); }
+.mm-form .mm-note { color: var(--iron-400); font-weight: 400; letter-spacing: 0; text-transform: none; font-family: var(--mono); font-size: 10px; }
+.mm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
 /* ============ TERMINALS VIEW ============ */
 .layout-presets { display: flex; gap: 6px; align-items: center; }
 .layout-presets .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--iron-400); margin-right: 4px; }

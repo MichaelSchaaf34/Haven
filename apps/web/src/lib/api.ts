@@ -2,9 +2,11 @@ import type {
   DirListing,
   GitStatus,
   Message,
+  ModelProfile,
   Project,
   Session,
   TreeNode,
+  UpsertModelProfile,
 } from '@haven/shared';
 
 /** Thin typed fetch layer — every call goes through the Vite proxy to Fastify. */
@@ -47,6 +49,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ projectId, modelId, engine: 'native' }),
     }),
+  models: () => request<ModelProfile[]>('/api/models'),
+  createModel: (m: UpsertModelProfile) =>
+    request<ModelProfile>('/api/models', { method: 'POST', body: JSON.stringify(m) }),
+  updateModel: (id: string, m: UpsertModelProfile) =>
+    request<ModelProfile>(`/api/models/${id}`, { method: 'PUT', body: JSON.stringify(m) }),
+  deleteModel: (id: string) =>
+    request<{ deleted: boolean }>(`/api/models/${id}`, { method: 'DELETE' }),
   gitStatus: (projectId: string) => request<GitStatus>(`/api/git/${projectId}/status`),
   push: (projectId: string, message: string) =>
     request<{ committed: boolean; pushed: boolean }>(`/api/git/${projectId}/push`, {

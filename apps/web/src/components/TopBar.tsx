@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Project } from '@haven/shared';
-import { MODEL_GROUPS, type ModelInfo } from '../lib/models';
+import type { ModelProfile, Project } from '@haven/shared';
 
 export type ViewName = 'editor' | 'terminals';
 
@@ -11,12 +10,25 @@ interface Props {
   onAddProject: () => void;
   view: ViewName;
   onView: (v: ViewName) => void;
-  model: ModelInfo;
-  onModel: (m: ModelInfo) => void;
+  models: ModelProfile[];
+  model: ModelProfile | null;
+  onModel: (m: ModelProfile) => void;
+  onManageModels: () => void;
   dirtyCount: number;
   onPush: () => Promise<void>;
   userName: string;
   onSignOut: () => void;
+}
+
+/** Group profiles for the dropdown, preserving first-seen group order. */
+function groupProfiles(models: ModelProfile[]): Array<{ label: string; models: ModelProfile[] }> {
+  const groups: Array<{ label: string; models: ModelProfile[] }> = [];
+  for (const m of models) {
+    let g = groups.find((x) => x.label === m.group);
+    if (!g) groups.push((g = { label: m.group, models: [] }));
+    g.models.push(m);
+  }
+  return groups;
 }
 
 type PushState = 'idle' | 'pushing' | 'pushed';
@@ -132,33 +144,46 @@ export function TopBar(props: Props) {
           }}
         >
           <span className="dot" />
-          <span>{props.model.name}</span>
-          <span className="provider">{props.model.provider}</span>
+          <span>{props.model?.displayName ?? 'no model'}</span>
+          <span className="provider">{props.model?.provider ?? ''}</span>
           <span style={{ color: 'var(--iron-400)', fontSize: 9 }}>▾</span>
         </button>
         {modelOpen && (
           <div className="model-menu">
-            {MODEL_GROUPS.map((group) => (
+            {groupProfiles(props.models).map((group) => (
               <div key={group.label}>
                 <div className="model-group-label">{group.label}</div>
                 {group.models.map((m) => (
                   <div
                     key={m.id}
-                    className={`model-item ${m.id === props.model.id ? 'active' : ''}`}
+                    className={`model-item ${m.id === props.model?.id ? 'active' : ''}`}
                     onClick={() => {
                       props.onModel(m);
                       setModelOpen(false);
                     }}
                   >
                     <div>
-                      <div className="m-name">{m.name}</div>
-                      <div className="m-meta">{m.meta}</div>
+                      <div className="m-name">{m.displayName}</div>
+                      <div className="m-meta">
+                        {m.meta || m.modelName}
+                      </div>
                     </div>
                     <span className={`m-tag ${m.tag === 'closed' ? '' : m.tag}`}>{m.tag}</span>
                   </div>
                 ))}
               </div>
             ))}
+            <div
+              className="model-item"
+              onClick={() => {
+                setModelOpen(false);
+                props.onManageModels();
+              }}
+            >
+              <div>
+                <div className="m-name" style={{ color: 'var(--ember-hot)' }}>⚙ Manage models…</div>
+              </div>
+            </div>
           </div>
         )}
       </div>

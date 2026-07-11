@@ -157,6 +157,67 @@ describe('filesystem browsing (folder picker)', () => {
   });
 });
 
+describe('model profiles (M5)', () => {
+  it('seeds a default catalog on first fetch', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/models', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    const rows = res.json();
+    expect(rows.length).toBeGreaterThanOrEqual(8);
+    expect(rows.some((m: { isDefault: boolean }) => m.isDefault)).toBe(true);
+    expect(rows.some((m: { provider: string }) => m.provider === 'ollama')).toBe(true);
+  });
+
+  it('creates, updates and deletes a custom profile', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/models',
+      headers: { cookie },
+      payload: {
+        provider: 'custom',
+        baseUrl: 'http://localhost:1234/v1',
+        apiKeyRef: 'LM_STUDIO_KEY',
+        modelName: 'local-mistral',
+        displayName: 'LM Studio',
+        group: 'Local',
+        tag: 'local',
+      },
+    });
+    expect(created.statusCode).toBe(200);
+    const profile = created.json();
+
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/api/models/${profile.id}`,
+      headers: { cookie },
+      payload: { ...profile, displayName: 'LM Studio (edited)' },
+    });
+    expect(updated.json().displayName).toBe('LM Studio (edited)');
+
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/models/${profile.id}`,
+      headers: { cookie },
+    });
+    expect(deleted.json().deleted).toBe(true);
+  });
+
+  it('rejects raw secrets in apiKeyRef', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/models',
+      headers: { cookie },
+      payload: {
+        provider: 'custom',
+        baseUrl: 'http://x.dev/v1',
+        apiKeyRef: 'sk-or-v1-abc123', // a raw key, not an env var name
+        modelName: 'x',
+        displayName: 'bad',
+      },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
 describe('sessions', () => {
   it('creates a session and lists it with messages', async () => {
     const proj = (

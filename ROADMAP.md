@@ -52,10 +52,12 @@ A milestone is DONE only when all boxes are checked, tests pass, and the demo wo
 - **Demo:** speak a task, drop in a screenshot, agent acts on both.
 
 ## M5 — Model selection
-- [ ] ModelProfile CRUD (provider, baseUrl, key ref, model name) + settings UI
-- [ ] Per-session model picker: GPT-5.6 Sol/Terra/Luna, Fable, DeepSeek, Qwen, etc.
-- [ ] Ollama local provider works (OpenAI-compatible endpoint)
-- [ ] Token usage recorded per message
+- [x] ModelProfile CRUD (provider, baseUrl, key ref, model name) + settings UI
+      (seeded catalog per user; every row editable; keys referenced by env-var NAME only)
+- [x] Per-session model picker: GPT-5.6 Sol, Fable, DeepSeek, Qwen, Kimi, GLM, Haiku, etc.
+- [x] Ollama local provider works (OpenAI-compatible endpoint; resolution tested — verify
+      against a running Ollama on Michael's machine)
+- [x] Token usage recorded per message
 - **Demo:** run the same task on DeepSeek, then Fable; compare.
 
 ## M6 — Git & GitHub

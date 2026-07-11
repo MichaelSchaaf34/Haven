@@ -133,6 +133,10 @@ export const modelProfiles = sqliteTable('model_profiles', {
   modelName: text('model_name').notNull(),
   displayName: text('display_name').notNull(),
   isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+  /** Picker cosmetics (DESIGN.md grouped dropdown): section, subtitle, chip. */
+  group: text('group_label').notNull().default('Models'),
+  meta: text('meta').notNull().default(''),
+  tag: text('tag', { enum: ['best', 'oss', 'closed', 'local'] }).notNull().default('closed'),
 });
 
 export const settings = sqliteTable('settings', {

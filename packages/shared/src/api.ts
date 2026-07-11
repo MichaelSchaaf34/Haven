@@ -100,6 +100,44 @@ export const MessageSchema = z.object({
 });
 export type Message = z.infer<typeof MessageSchema>;
 
+// ---- Model profiles (M5) ----------------------------------------------------
+
+export const ModelProviderSchema = z.enum(['openrouter', 'anthropic', 'openai', 'ollama', 'custom']);
+export type ModelProvider = z.infer<typeof ModelProviderSchema>;
+
+export const ModelProfileSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  provider: ModelProviderSchema,
+  baseUrl: z.string().nullable(),
+  /** Env var NAME that holds the key (e.g. "OPENROUTER_API_KEY") — never the key itself. */
+  apiKeyRef: z.string().nullable(),
+  modelName: z.string(),
+  displayName: z.string(),
+  isDefault: z.boolean(),
+  group: z.string(),
+  meta: z.string(),
+  tag: z.enum(['best', 'oss', 'closed', 'local']),
+});
+export type ModelProfile = z.infer<typeof ModelProfileSchema>;
+
+export const UpsertModelProfileSchema = z.object({
+  provider: ModelProviderSchema,
+  baseUrl: z.string().url().optional().nullable(),
+  apiKeyRef: z
+    .string()
+    .regex(/^[A-Z][A-Z0-9_]*$/, 'must be an ENV_VAR_NAME, never a raw key')
+    .optional()
+    .nullable(),
+  modelName: z.string().min(1),
+  displayName: z.string().min(1).max(60),
+  group: z.string().min(1).max(40).default('Models'),
+  meta: z.string().max(80).default(''),
+  tag: z.enum(['best', 'oss', 'closed', 'local']).default('closed'),
+  isDefault: z.boolean().default(false),
+});
+export type UpsertModelProfile = z.infer<typeof UpsertModelProfileSchema>;
+
 // ---- Git -------------------------------------------------------------------
 
 export interface GitStatus {

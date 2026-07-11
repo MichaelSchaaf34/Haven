@@ -4,6 +4,7 @@ import type { AgentEvent, MessageBlock } from '@haven/shared';
 import type { Db } from '../db/client';
 import { schema } from '../db/client';
 import { NativeAgentLoop } from './native-loop';
+import { ModelResolutionError, resolveEndpoint, slugFallback } from './providers';
 
 /**
  * Tracks live agent runs and enforces the v1 collision rule:
@@ -59,9 +60,29 @@ export class SessionManager {
     this.setStatus(sessionId, 'running');
     this.activeByProject.set(session.projectId, sessionId);
 
+    // Model resolution (M5): session.modelId is a ModelProfile id; sessions
+    // created before M5 stored a raw OpenRouter slug — fall back to that.
+    let endpoint;
+    try {
+      const profile = this.db
+        .select()
+        .from(schema.modelProfiles)
+        .where(eq(schema.modelProfiles.id, session.modelId))
+        .get();
+      endpoint = resolveEndpoint(profile ?? slugFallback(session.modelId));
+    } catch (err) {
+      this.activeByProject.delete(session.projectId);
+      this.setStatus(sessionId, 'error');
+      yield {
+        type: 'error',
+        message: err instanceof ModelResolutionError ? err.message : String(err),
+      };
+      return;
+    }
+
     // Engine dispatch: only the native loop exists until M7 — harness
     // adapters will slot in here behind the same AgentSession interface.
-    const loop = new NativeAgentLoop(project.path, session.modelId);
+    const loop = new NativeAgentLoop(project.path, endpoint);
     this.loops.set(sessionId, loop);
 
     const blocks: MessageBlock[] = [];

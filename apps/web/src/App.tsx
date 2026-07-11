@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { GitStatus, Project } from '@haven/shared';
+import type { GitStatus, ModelProfile, Project } from '@haven/shared';
 import { EditorView } from './components/EditorView';
 import { LoginScreen } from './components/LoginScreen';
+import { ModelManager } from './components/ModelManager';
 import { ProjectPicker } from './components/ProjectPicker';
 import { StatusBar } from './components/StatusBar';
 import { TerminalsView } from './components/TerminalsView';
@@ -10,7 +11,6 @@ import { useAgentSocket, type ChatMsg } from './hooks/useAgentSocket';
 import { api } from './lib/api';
 import { authClient } from './lib/auth-client';
 import { dbMessagesToChat, totalTokens } from './lib/chat';
-import { DEFAULT_MODEL, type ModelInfo } from './lib/models';
 
 interface Toast {
   title: string;
@@ -29,7 +29,9 @@ export default function App() {
   const [view, setView] = useState<ViewName>('editor');
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
-  const [model, setModel] = useState<ModelInfo>(DEFAULT_MODEL);
+  const [models, setModels] = useState<ModelProfile[]>([]);
+  const [model, setModel] = useState<ModelProfile | null>(null);
+  const [modelsOpen, setModelsOpen] = useState(false);
   const [session, setSession] = useState<ActiveSession | null>(null);
   const [git, setGit] = useState<GitStatus | null>(null);
   const [fontSize, setFontSize] = useState(13);
@@ -40,7 +42,7 @@ export default function App() {
 
   const agent = useAgentSocket(session?.id ?? null, session?.seed);
 
-  // ---- bootstrap: load projects once signed in ------------------------------
+  // ---- bootstrap: load projects + model catalog once signed in --------------
   useEffect(() => {
     if (!authSession) return;
     api
@@ -50,13 +52,30 @@ export default function App() {
         if (list.length > 0) setProject(list[list.length - 1]);
       })
       .catch(() => setProjects([]));
+    refreshModels(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authSession]);
+
+  const refreshModels = (pickDefault = false) => {
+    api
+      .models()
+      .then((list) => {
+        setModels(list);
+        setModel((cur) => {
+          const stillThere = cur && list.find((m) => m.id === cur.id);
+          if (stillThere) return stillThere;
+          if (pickDefault || !cur) return list.find((m) => m.isDefault) ?? list[0] ?? null;
+          return list[0] ?? null;
+        });
+      })
+      .catch(() => setModels([]));
+  };
 
   // ---- one agent session per (project, model) pair --------------------------
   // Reuse the newest matching session and restore its conversation from the
   // DB (M3: reload restores the conversation); only create when none exists.
   useEffect(() => {
-    if (!project) return setSession(null);
+    if (!project || !model) return setSession(null);
     let cancelled = false;
     (async () => {
       try {
@@ -158,8 +177,10 @@ export default function App() {
         onAddProject={addProject}
         view={view}
         onView={setView}
+        models={models}
         model={model}
         onModel={setModel}
+        onManageModels={() => setModelsOpen(true)}
         dirtyCount={dirtyCount}
         onPush={push}
         userName={authSession.user.name || authSession.user.email}
@@ -177,7 +198,7 @@ export default function App() {
             fontSize={fontSize}
             onCursor={(line, col) => setCursor({ line, col })}
             agent={agent}
-            modelName={model.name}
+            modelName={model?.displayName ?? 'Haven'}
             activeFile={activeFile}
             onActiveFile={setActiveFile}
           />
@@ -196,6 +217,14 @@ export default function App() {
       )}
 
       {pickerOpen && <ProjectPicker onPick={onPickFolder} onClose={() => setPickerOpen(false)} />}
+
+      {modelsOpen && (
+        <ModelManager
+          profiles={models}
+          onChanged={() => refreshModels()}
+          onClose={() => setModelsOpen(false)}
+        />
+      )}
 
       {toast && (
         <div className={`toast ${toast.error ? 'error' : ''}`}>

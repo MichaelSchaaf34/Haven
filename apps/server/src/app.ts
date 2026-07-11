@@ -12,11 +12,13 @@ import {
   CreateProjectSchema,
   CreateSessionSchema,
   FileQuerySchema,
+  UpsertModelProfileSchema,
   WsClientMessageSchema,
   type DirListing,
   type WsServerMessage,
 } from '@haven/shared';
 import { createAuth } from './auth/auth';
+import { seedProfiles } from './agent/providers';
 import { config } from './config';
 import { createDb, schema, type Db } from './db/client';
 import { SessionManager } from './agent/session-manager';
@@ -257,6 +259,75 @@ export async function buildApp(
     const { id } = req.params as { id: string };
     return { aborted: sessions.abort(id) };
   });
+
+  // ---- model profiles (M5) ------------------------------------------------------
+  // First GET for a user seeds the default catalog; every row is editable
+  // after that — the DB, not the code, is the source of truth for models.
+  app.get('/api/models', async (req) => {
+    const mine = () =>
+      db
+        .select()
+        .from(schema.modelProfiles)
+        .where(eq(schema.modelProfiles.userId, req.userId))
+        .all();
+    let rows = mine();
+    if (rows.length === 0) {
+      for (const seed of seedProfiles()) {
+        db.insert(schema.modelProfiles)
+          .values({ id: randomUUID(), userId: req.userId, ...seed })
+          .run();
+      }
+      rows = mine();
+    }
+    return rows;
+  });
+
+  app.post('/api/models', async (req, reply) => {
+    const body = UpsertModelProfileSchema.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.issues });
+    const profile = { id: randomUUID(), userId: req.userId, ...body.data };
+    if (profile.isDefault) clearDefault(req.userId);
+    db.insert(schema.modelProfiles).values(profile).run();
+    return profile;
+  });
+
+  app.put('/api/models/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const body = UpsertModelProfileSchema.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.issues });
+    const existing = db
+      .select()
+      .from(schema.modelProfiles)
+      .where(eq(schema.modelProfiles.id, id))
+      .get();
+    if (!existing || existing.userId !== req.userId) {
+      return reply.code(404).send({ error: 'model profile not found' });
+    }
+    if (body.data.isDefault) clearDefault(req.userId);
+    db.update(schema.modelProfiles).set(body.data).where(eq(schema.modelProfiles.id, id)).run();
+    return { ...existing, ...body.data };
+  });
+
+  app.delete('/api/models/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const existing = db
+      .select()
+      .from(schema.modelProfiles)
+      .where(eq(schema.modelProfiles.id, id))
+      .get();
+    if (!existing || existing.userId !== req.userId) {
+      return reply.code(404).send({ error: 'model profile not found' });
+    }
+    db.delete(schema.modelProfiles).where(eq(schema.modelProfiles.id, id)).run();
+    return { deleted: true };
+  });
+
+  function clearDefault(userId: string) {
+    db.update(schema.modelProfiles)
+      .set({ isDefault: false })
+      .where(eq(schema.modelProfiles.userId, userId))
+      .run();
+  }
 
   // ---- git ---------------------------------------------------------------------
   app.get('/api/git/:projectId/status', async (req, reply) => {

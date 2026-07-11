@@ -1,8 +1,8 @@
-import { config } from '../config';
+import type { ResolvedEndpoint } from './providers';
 
 /**
- * Minimal streaming client for OpenRouter's OpenAI-compatible
- * /chat/completions endpoint.
+ * Minimal streaming client for any OpenAI-compatible /chat/completions
+ * endpoint — OpenRouter, Ollama, direct providers, custom proxies (M5).
  *
  * Why hand-rolled instead of a provider SDK: the native loop is the
  * learning-goldmine path (BLUEPRINT.md) — seeing the raw SSE protocol and
@@ -31,23 +31,25 @@ export interface StreamHandle {
 }
 
 export async function streamChat(opts: {
-  model: string;
+  endpoint: ResolvedEndpoint;
   messages: ChatMessage[];
   tools?: object[];
   signal?: AbortSignal;
 }): Promise<StreamHandle> {
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  const { endpoint } = opts;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (endpoint.apiKey) headers.Authorization = `Bearer ${endpoint.apiKey}`;
+  if (endpoint.isOpenRouter) {
+    // OpenRouter attribution headers (optional but polite)
+    headers['HTTP-Referer'] = 'http://localhost:5173';
+    headers['X-Title'] = 'Haven';
+  }
+  const res = await fetch(`${endpoint.baseUrl}/chat/completions`, {
     method: 'POST',
     signal: opts.signal,
-    headers: {
-      Authorization: `Bearer ${config.openrouterApiKey}`,
-      'Content-Type': 'application/json',
-      // OpenRouter attribution headers (optional but polite)
-      'HTTP-Referer': 'http://localhost:5173',
-      'X-Title': 'Haven',
-    },
+    headers,
     body: JSON.stringify({
-      model: opts.model,
+      model: endpoint.modelName,
       messages: opts.messages,
       tools: opts.tools,
       stream: true,
@@ -56,7 +58,7 @@ export async function streamChat(opts: {
   });
   if (!res.ok || !res.body) {
     const detail = await res.text().catch(() => '');
-    throw new Error(`OpenRouter request failed (${res.status}): ${detail.slice(0, 300)}`);
+    throw new Error(`model request failed (${res.status}): ${detail.slice(0, 300)}`);
   }
 
   // Tool-call fragments arrive interleaved with text deltas; we accumulate

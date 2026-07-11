@@ -1,8 +1,8 @@
 import type { AgentEvent, AgentSession, ToolCall } from '@haven/shared';
-import { config, hasModelKey } from '../config';
 import { toolDefinitionsForModel } from './tools/definitions';
 import { ToolRegistry } from './tools/registry';
 import { streamChat, type ChatMessage } from './openrouter';
+import type { ResolvedEndpoint } from './providers';
 
 const MAX_TURNS = 24; // circuit breaker so a confused model can't loop forever
 
@@ -22,7 +22,7 @@ export class NativeAgentLoop implements AgentSession {
 
   constructor(
     private projectRoot: string,
-    private model: string = config.defaultModel,
+    private endpoint: ResolvedEndpoint,
     private tools: ToolRegistry = new ToolRegistry(projectRoot),
   ) {
     this.messages.push({ role: 'system', content: systemPrompt(projectRoot) });
@@ -33,20 +33,12 @@ export class NativeAgentLoop implements AgentSession {
   }
 
   async *run(prompt: string): AsyncGenerator<AgentEvent> {
-    if (!hasModelKey()) {
-      yield {
-        type: 'error',
-        message:
-          'OPENROUTER_API_KEY is not set. Add it to apps/server/.env to talk to models.',
-      };
-      return;
-    }
     this.messages.push({ role: 'user', content: prompt });
 
     try {
       for (let turn = 0; turn < MAX_TURNS; turn++) {
         const stream = await streamChat({
-          model: this.model,
+          endpoint: this.endpoint,
           messages: this.messages,
           tools: toolDefinitionsForModel(),
           signal: this.controller.signal,

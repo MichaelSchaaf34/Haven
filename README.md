@@ -52,7 +52,9 @@ haven/
 - **M2 workspace viewer** — ✅ project by path (folder-picker UI), file tree, Monaco read-only viewing
 - **M3 native agent loop** — ✅ OpenRouter + tools (read/write/edit/list/grep/glob/run_command),
   streaming tool calls over one WS channel per session, abort
-- **M4+** — voice, model profiles CRUD, git panel, harness adapters, MCP server, hardening
+- **M5 model selection** — ✅ ModelProfile CRUD (⚙ Manage models…), per-session picker,
+  providers: OpenRouter / Ollama (local) / OpenAI / Anthropic / custom OpenAI-compatible
+- **M4, M6+** — voice & attachments, git panel, harness adapters, MCP server, hardening
 
 Security prototype notes: every file tool resolves inside the active project root
 (`..`, absolute and symlink escapes rejected — tested); secrets only via `.env`;
