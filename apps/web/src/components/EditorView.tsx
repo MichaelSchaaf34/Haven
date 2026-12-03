@@ -181,31 +181,14 @@ export function EditorView(props: Props) {
               onMount={onMount}
               theme="haven-dark"
               beforeMount={(monaco) => {
-                // Editor colors pulled from the DESIGN.md token + syntax palette
-                monaco.editor.defineTheme('haven-dark', {
-                  base: 'vs-dark',
-                  inherit: true,
-                  rules: [
-                    { token: 'keyword', foreground: 'e08a5a' },
-                    { token: 'identifier.function', foreground: 'e8c87a' },
-                    { token: 'string', foreground: 'a8c68a' },
-                    { token: 'comment', foreground: '6b6354', fontStyle: 'italic' },
-                    { token: 'type', foreground: '7fb3d3' },
-                  ],
-                  colors: {
-                    'editor.background': '#0c0b09',
-                    'editor.foreground': '#b5ab96',
-                    'editor.lineHighlightBackground': '#171614',
-                    'editorLineNumber.foreground': '#3d382f',
-                    'editorCursor.foreground': '#ff6b1a',
-                    'editor.selectionBackground': '#2c2823',
-                  },
-                });
+                // Built from the CSS variables in styles.css (not hard-coded) so a
+                // theme swap there recolors the editor too. See monacoThemeFromCss below.
+                monaco.editor.defineTheme('haven-dark', monacoThemeFromCss());
               }}
               options={{
                 readOnly: true, // M2 scope: viewing; the agent does the editing
                 fontSize: props.fontSize,
-                fontFamily: "'JetBrains Mono', monospace",
+                fontFamily: cssVar('--mono') || 'monospace',
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,
                 renderLineHighlight: 'all',
@@ -295,4 +278,45 @@ function PanelResizer({
       onDoubleClick={() => document.documentElement.style.setProperty(cssVar, `${def}px`)}
     />
   );
+}
+
+// ---- theme bridge: CSS variables -> Monaco ---------------------------------
+// Monaco can't read CSS variables itself, so we resolve them once at mount.
+// Result: the whole UI, editor included, is themed from one place (styles.css).
+
+/** Resolved value of a CSS custom property on :root ('' when unset). */
+function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** Monaco wants bare 6-digit hex ('e08a5a') for token rules; normalise #abc / #aabbcc. */
+function hex(name: string, fallback: string): string {
+  let v = cssVar(name).replace('#', '');
+  if (v.length === 3) v = v.split('').map((c) => c + c).join('');
+  return /^[0-9a-f]{6}$/i.test(v) ? v : fallback;
+}
+
+function monacoThemeFromCss() {
+  const bg = hex('--iron-950', '0c0b09');
+  // a light ground needs Monaco's light base, or its built-in colors clash
+  const light = parseInt(bg.slice(0, 2), 16) > 0x80;
+  return {
+    base: (light ? 'vs' : 'vs-dark') as 'vs' | 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'keyword', foreground: hex('--syn-keyword', 'e08a5a') },
+      { token: 'identifier.function', foreground: hex('--syn-function', 'e8c87a') },
+      { token: 'string', foreground: hex('--syn-string', 'a8c68a') },
+      { token: 'comment', foreground: hex('--syn-comment', '6b6354'), fontStyle: 'italic' },
+      { token: 'type', foreground: hex('--syn-type', '7fb3d3') },
+    ],
+    colors: {
+      'editor.background': '#' + bg,
+      'editor.foreground': '#' + hex('--iron-200', 'b5ab96'),
+      'editor.lineHighlightBackground': '#' + hex('--iron-850', '171614'),
+      'editorLineNumber.foreground': '#' + hex('--iron-600', '3d382f'),
+      'editorCursor.foreground': '#' + hex('--ember', 'ff6b1a'),
+      'editor.selectionBackground': '#' + hex('--iron-700', '2c2823'),
+    },
+  };
 }

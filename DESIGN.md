@@ -1,5 +1,33 @@
 # DESIGN.md — Haven design system
 
+## Status: draft — not set in stone
+Everything below describes the **current trial look**, not a final decision. Open questions:
+- **Palette** — ember orange on near-black iron. Could become light, or a different accent.
+- **Type** — Chakra Petch + JetBrains Mono (font was already switched once from IBM Plex Mono).
+- **Front-page layout** — today it is file tree · editor · agent chat. Four alternatives
+  (conversation-first, mission control, review desk, one-prompt home), each desktop + phone,
+  are in the "Haven Layout Explorations" canvas: https://claude.ai/artifact/9W2apx8Ck9k1Qyz8twxyU6
+- Sharp corners / no radius, film grain: also part of the trial.
+
+Use the `frontend-design` skill for any UI work, together with this file.
+
+### How to try a different look (cheap)
+All colors and fonts are CSS variables in `apps/web/src/styles.css`; components and the
+Monaco editor theme read them (the editor resolves them at mount, see
+`monacoThemeFromCss` in `EditorView.tsx`). To trial a theme, add one override block,
+`:root[data-theme="name"] { --iron-950: …; --ember: …; --mono: …; --display: … }`,
+load any new font in `apps/web/index.html`, and set `data-theme` on `<html>`.
+Rule that makes this work: **no raw hex or font names in components** — add a token.
+
+### How to try a different layout (moderate)
+The panels (FileTree, EditorView's editor/preview, AgentPanel, TerminalsView,
+PreviewPanel, StatusBar, MobileNav) are separate components fed by props from `App.tsx`.
+`App.tsx` and the CSS grid on `.main` (in EditorView) decide where they sit. A new layout means a
+new arrangement of those panels (e.g. a `ConversationShell` that puts AgentPanel centre and
+Changes in a drawer), not rewriting them. Known coupling to undo first if a layout needs
+it: EditorView currently owns the file tree + agent panel grid and the phone pane switching,
+so a layout that moves the agent panel out of that grid should lift those up into the shell.
+
 Aesthetic: **"industrial haven."** Cooled-iron darks, ember-orange accents, squared-off
 technical type, subtle film grain. Dense but calm — built to be stared at for hours.
 The two HTML prototypes in this folder are the source of truth for look, feel, and
@@ -30,6 +58,9 @@ interaction; open them in a browser. (They carry the old HAVEN wordmark — swap
 ```
 Syntax highlighting: keywords #e08a5a · functions #e8c87a · strings #a8c68a ·
 types #7fb3d3 · comments --iron-400 italic.
+
+New tokens (added so nothing is hard-coded): `--danger` #c96a5a · `--danger-soft` #e0a093 ·
+`--on-accent` #fff · `--syn-keyword/-function/-string/-type/-comment` (the syntax colors above).
 
 Global: `--iron-950` app background; 3.5%-opacity SVG turbulence grain overlay,
 fixed, pointer-events none.

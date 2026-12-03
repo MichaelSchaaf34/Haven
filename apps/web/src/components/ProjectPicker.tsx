@@ -79,7 +79,7 @@ export function ProjectPicker({ onPick, onClose }: Props) {
           {listing && listing.dirs.length === 0 && (
             <div className="picker-empty">no subfolders here</div>
           )}
-          {error && <div className="picker-empty" style={{ color: '#c96a5a' }}>{error}</div>}
+          {error && <div className="picker-empty" style={{ color: 'var(--danger)' }}>{error}</div>}
         </div>
 
         <div className="picker-foot">

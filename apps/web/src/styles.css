@@ -1,6 +1,15 @@
 /* HAVEN design system — tokens from DESIGN.md.
    Plain CSS on custom properties (not Tailwind): the approved prototypes are
-   raw CSS and porting them 1:1 keeps the visual reference exact. */
+   raw CSS and porting them 1:1 keeps the visual reference exact.
+
+   THE LOOK IS A DRAFT. Ember orange, the iron darks and the fonts are the
+   current trial, not a final decision (see DESIGN.md "Status"). Everything
+   below reads these variables, so a new theme is one override block, e.g.
+
+     :root[data-theme="daylight"] { --iron-950: #f1f2ee; --ember: #2449e6; … }
+
+   and setting <html data-theme="daylight">. Never hard-code a color or font
+   in a component — add a token here instead, or the swap stops working. */
 
 :root {
   --iron-950: #0c0b09;
@@ -21,6 +30,15 @@
   --steel-blue: #6ba4c8;
   --moss: #8fb85c;
   --warn: #e0b34c;
+  --danger: #c96a5a;       /* errors, deletions, abort */
+  --danger-soft: #e0a093;  /* error text on dark panels */
+  --on-accent: #fff;       /* text sitting on an ember fill */
+  /* syntax colors: read by the Monaco theme in EditorView via getComputedStyle */
+  --syn-keyword: #e08a5a;
+  --syn-function: #e8c87a;
+  --syn-string: #a8c68a;
+  --syn-type: #7fb3d3;
+  --syn-comment: var(--iron-400);
   /* trialing JetBrains Mono (was IBM Plex Mono) — font choice not final */
   --mono: 'JetBrains Mono', monospace;
   --display: 'Chakra Petch', sans-serif;
@@ -214,7 +232,7 @@ button { font-family: inherit; }
   gap: 9px;
   background: linear-gradient(135deg, var(--ember-dim), var(--ember));
   border: none;
-  color: #fff;
+  color: var(--on-accent);
   font-family: var(--display);
   font-weight: 700;
   font-size: 12px;
@@ -418,7 +436,7 @@ body.resizing * { pointer-events: none; }
 .msg.agent .who { color: var(--ember); }
 .msg .body { font-size: 12.5px; line-height: 1.6; color: var(--iron-200); white-space: pre-wrap; word-break: break-word; }
 .msg.user .body { background: var(--iron-800); border-left: 2px solid var(--steel-blue); padding: 10px 12px; }
-.msg.error .body { border-left: 2px solid #c96a5a; color: #c96a5a; padding: 8px 12px; background: var(--iron-850); }
+.msg.error .body { border-left: 2px solid var(--danger); color: var(--danger); padding: 8px 12px; background: var(--iron-850); }
 .tool-call { margin: 8px 0; border: 1px solid var(--iron-700); background: var(--iron-850); font-size: 11px; }
 .tool-call .tc-head {
   padding: 6px 10px;
@@ -431,7 +449,7 @@ body.resizing * { pointer-events: none; }
 .tool-call .tc-head .tc-icon { color: var(--warn); }
 .tool-call .tc-head .tc-target { color: var(--iron-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-call .tc-head .tc-status { margin-left: auto; color: var(--moss); font-size: 10px; flex-shrink: 0; }
-.tool-call .tc-head .tc-status.err { color: #c96a5a; }
+.tool-call .tc-head .tc-status.err { color: var(--danger); }
 .tool-call .tc-head .tc-status.running { color: var(--warn); }
 .tool-call .tc-body {
   border-top: 1px solid var(--iron-750);
@@ -444,7 +462,7 @@ body.resizing * { pointer-events: none; }
   overflow-y: auto;
 }
 .diff-add { color: var(--moss); }
-.diff-del { color: #c96a5a; }
+.diff-del { color: var(--danger); }
 .streaming-cursor {
   display: inline-block;
   width: 7px; height: 13px;
@@ -486,7 +504,7 @@ body.resizing * { pointer-events: none; }
   margin-left: auto;
   background: var(--ember);
   border: none;
-  color: #fff;
+  color: var(--on-accent);
   font-family: var(--display);
   font-weight: 700;
   font-size: 11px;
@@ -497,7 +515,7 @@ body.resizing * { pointer-events: none; }
   transition: all .15s;
 }
 .composer .send:hover { box-shadow: 0 0 14px rgba(255,107,26,.5); }
-.composer .send.abort { background: #c96a5a; }
+.composer .send.abort { background: var(--danger); }
 
 /* ============ STATUS BAR ============ */
 .statusbar {
@@ -551,12 +569,12 @@ body.resizing * { pointer-events: none; }
   box-shadow: 0 8px 32px rgba(0,0,0,.5);
   animation: dropIn .2s ease-out;
 }
-.toast.error { border-color: #c96a5a; }
+.toast.error { border-color: var(--danger); }
 .toast .t-title {
   color: var(--moss); font-weight: 700; font-family: var(--display);
   font-size: 11px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px;
 }
-.toast.error .t-title { color: #c96a5a; }
+.toast.error .t-title { color: var(--danger); }
 
 /* ============ LOGIN (M1) ============ */
 .login-wrap {
@@ -639,7 +657,7 @@ body.resizing * { pointer-events: none; }
 .login-primary {
   background: linear-gradient(135deg, var(--ember-dim), var(--ember));
   border: none;
-  color: #fff;
+  color: var(--on-accent);
   font-family: var(--display);
   font-weight: 700;
   font-size: 12px;
@@ -660,8 +678,8 @@ body.resizing * { pointer-events: none; }
 .login-hint b { color: var(--ember-hot); font-weight: 500; }
 .login-error {
   margin-top: 12px;
-  border: 1px solid #c96a5a;
-  color: #c96a5a;
+  border: 1px solid var(--danger);
+  color: var(--danger);
   font-size: 11px;
   padding: 8px 10px;
   line-height: 1.5;
@@ -746,7 +764,7 @@ body.resizing * { pointer-events: none; }
   color: var(--iron-100); font-family: var(--mono); font-size: 12px; padding: 6px 10px; outline: none;
 }
 .picker-foot .pick {
-  background: var(--ember); border: none; color: #fff;
+  background: var(--ember); border: none; color: var(--on-accent);
   font-family: var(--display); font-weight: 700; font-size: 11px;
   letter-spacing: .08em; text-transform: uppercase; padding: 8px 14px; cursor: pointer;
 }
@@ -817,7 +835,7 @@ body.resizing * { pointer-events: none; }
   gap: 8px;
   background: linear-gradient(135deg, var(--ember-dim), var(--ember));
   border: none;
-  color: #fff;
+  color: var(--on-accent);
   font-family: var(--display);
   font-weight: 700;
   font-size: 12px;
@@ -1229,7 +1247,7 @@ body.dragging-term .term-body, body.dragging-term .term-input { pointer-events: 
   background: none; border: 1px solid var(--iron-600); border-left: none;
   color: var(--iron-400); padding: 0 9px; cursor: pointer; font-size: 10px;
 }
-.voice-cancel:hover { color: #c96a5a; }
+.voice-cancel:hover { color: var(--danger); }
 .meter { display: flex; align-items: center; gap: 2px; height: 14px; }
 .meter i {
   display: block; width: 3px; height: 14px;
@@ -1243,8 +1261,8 @@ body.dragging-term .term-body, body.dragging-term .term-input { pointer-events: 
 .voice-error {
   display: flex; gap: 10px; align-items: flex-start;
   margin-top: 8px; padding: 8px 10px;
-  border: 1px solid #c96a5a; background: var(--iron-850);
-  color: #e0a093; font-size: 11px; line-height: 1.5;
+  border: 1px solid var(--danger); background: var(--iron-850);
+  color: var(--danger-soft); font-size: 11px; line-height: 1.5;
 }
 .voice-error span { flex: 1; }
 .voice-error button { background: none; border: none; color: inherit; cursor: pointer; }

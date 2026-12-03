@@ -8,7 +8,17 @@ commands, switch between any model (open/Chinese/closed), review diffs, push to 
 one click.
 
 **Read `BLUEPRINT.md` before writing any code. Read `DESIGN.md` before writing any UI.**
-The two `*-prototype.html` files are the approved visual reference — open them in a browser.
+The two `*-prototype.html` files are the current visual reference — open them in a browser.
+
+**UI work uses the `frontend-design` skill.** Any task that creates or restyles a screen,
+component or layout: load the frontend-design skill first and apply it alongside DESIGN.md.
+
+**The look is a draft, not set in stone.** Ember orange, the near-black "iron" background,
+Chakra Petch + JetBrains Mono and the current three-column layout are the *current trial*.
+Michael may switch the palette, fonts or the whole front-page layout. Alternatives being
+considered live in the "Haven Layout Explorations" design canvas
+(https://claude.ai/artifact/9W2apx8Ck9k1Qyz8twxyU6). So: keep the UI swappable (see the
+next rule), and don't treat today's look as a reason to refuse or resist a redesign.
 
 ## Ground rules
 - **Windows-first.** Michael develops and runs on Windows 11 / PowerShell. Everything must
@@ -73,5 +83,10 @@ it must never know or care which engine produced them.
 - TypeScript strict everywhere. Zod for validation at every API boundary.
 - Tests colocated: `foo.ts` → `foo.test.ts`. Every milestone lands with its smoke tests.
 - Conventional commits (`feat:`, `fix:`, `chore:`); small commits per working step.
-- UI: follow DESIGN.md tokens exactly — CSS variables, IBM Plex Mono + Chakra Petch,
-  the "industrial haven" dark palette. No stray colors or fonts.
+- UI: style only through the CSS variables in `apps/web/src/styles.css` (documented in
+  DESIGN.md) — never a raw hex color or font name in a component, inline style or Monaco
+  option. Need a new color? Add a token. This is what keeps a theme swap a one-block change.
+- Layout: keep screens built from self-contained panels (FileTree, EditorView, AgentPanel,
+  TerminalsView, PreviewPanel, StatusBar) that take data via props and don't assume where
+  they sit. Arrangement lives in `App.tsx` / the shell, so a new layout re-arranges panels
+  instead of rewriting them.
