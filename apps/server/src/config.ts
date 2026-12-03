@@ -30,6 +30,14 @@ export const config = {
   /** M3 rule: one hardcoded default model via OpenRouter; M5 makes this a picker. */
   defaultModel: process.env.DEFAULT_MODEL ?? 'anthropic/claude-sonnet-4.5',
   githubToken: process.env.GITHUB_TOKEN ?? '',
+  /** M4 voice dictation: see services/transcribe.ts for how a provider is picked */
+  transcribe: {
+    provider: process.env.TRANSCRIBE_PROVIDER ?? '',
+    openaiApiKey: process.env.OPENAI_API_KEY ?? '',
+    groqApiKey: process.env.GROQ_API_KEY ?? '',
+    model: process.env.TRANSCRIBE_MODEL ?? '',
+    baseUrl: process.env.TRANSCRIBE_BASE_URL ?? '',
+  },
 };
 
 export function hasModelKey(): boolean {

@@ -1190,3 +1190,70 @@ body.dragging-term .term-body, body.dragging-term .term-input { pointer-events: 
   font-size: 9px; padding: 0 4px;
   background: var(--iron-700); color: var(--iron-100);
 }
+
+/* ============ VOICE DICTATION (M4) ============ */
+.voice-mic {
+  margin-left: auto;              /* mic + send cluster on the right */
+  background: none;
+  border: 1px solid var(--iron-600);
+  color: var(--iron-300);
+  height: 28px;
+  min-width: 32px;
+  padding: 0 8px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, box-shadow .15s;
+}
+.voice-mic:hover { color: var(--ember-hot); border-color: var(--ember); box-shadow: 0 0 10px var(--ember-glow); }
+.voice-mic.busy { cursor: default; color: var(--warn); border-color: var(--iron-700); box-shadow: none; }
+.voice-busy { font-size: 10px; letter-spacing: .06em; white-space: nowrap; }
+.voice-mic.busy .voice-busy { animation: blink 1s ease-in-out infinite; }
+/* the mic took over margin-left:auto, so Send sits right next to it */
+.composer .voice-mic + .send,
+.composer .voice + .send { margin-left: 0; }
+
+.voice.rec { margin-left: auto; display: flex; align-items: stretch; height: 28px; }
+.voice-stop {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--ember-glow);
+  border: 1px solid var(--ember);
+  color: var(--ember-hot);
+  padding: 0 10px;
+  font-family: var(--mono); font-size: 11px;
+  cursor: pointer;
+  box-shadow: 0 0 14px var(--ember-glow);
+}
+.voice-stop .sq { width: 8px; height: 8px; background: var(--ember); box-shadow: 0 0 6px var(--ember); animation: pulse 1.2s ease-in-out infinite; }
+.voice-stop .t { min-width: 30px; text-align: left; }
+.voice-cancel {
+  background: none; border: 1px solid var(--iron-600); border-left: none;
+  color: var(--iron-400); padding: 0 9px; cursor: pointer; font-size: 10px;
+}
+.voice-cancel:hover { color: #c96a5a; }
+.meter { display: flex; align-items: center; gap: 2px; height: 14px; }
+.meter i {
+  display: block; width: 3px; height: 14px;
+  background: var(--ember-hot);
+  transform: scaleY(.15); transform-origin: center;
+  transition: transform 60ms linear;
+}
+/* the whole composer glows while the mic is live, so you always know */
+.composer .box.listening { border-color: var(--ember); box-shadow: 0 0 22px rgba(255,107,26,.22); }
+
+.voice-error {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin-top: 8px; padding: 8px 10px;
+  border: 1px solid #c96a5a; background: var(--iron-850);
+  color: #e0a093; font-size: 11px; line-height: 1.5;
+}
+.voice-error span { flex: 1; }
+.voice-error button { background: none; border: none; color: inherit; cursor: pointer; }
+
+@media (pointer: coarse) {
+  .voice-mic, .voice.rec { height: 40px; }
+  .voice-mic { min-width: 44px; }
+  .voice-mic svg { width: 18px; height: 18px; }
+}
+/* keep the composer row on one line when the recorder widens it */
+.composer .ctx-chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer .send, .voice-mic, .voice.rec { flex-shrink: 0; white-space: nowrap; }

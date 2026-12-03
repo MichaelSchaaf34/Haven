@@ -155,3 +155,25 @@ export const CommitSchema = z.object({
   /** Stage everything before committing (the one-click Push flow). */
   stageAll: z.boolean().default(true),
 });
+
+// ---- Voice dictation (M4) ---------------------------------------------------
+/**
+ * POST /api/transcribe — body is the raw audio (Content-Type audio/*).
+ * Query carries context so the server can bias recognition toward the words
+ * in your code (file names, identifiers): "use agent socket" → useAgentSocket.
+ */
+export const TranscribeQuerySchema = z.object({
+  projectId: z.string().min(1).optional(),
+  activeFile: z.string().min(1).optional(),
+  /** ISO-639-1 hint ("en"); omit to let the model detect the language */
+  language: z.string().regex(/^[a-z]{2}$/).optional(),
+});
+export type TranscribeQuery = z.infer<typeof TranscribeQuerySchema>;
+
+export interface TranscribeResult {
+  text: string;
+  provider: string;
+  model: string;
+  /** server-side round trip to the provider, for the "how fast was that" readout */
+  ms: number;
+}

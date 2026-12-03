@@ -5,6 +5,8 @@ import type {
   ModelProfile,
   Project,
   Session,
+  TranscribeQuery,
+  TranscribeResult,
   TreeNode,
   UpsertModelProfile,
 } from '@haven/shared';
@@ -30,6 +32,17 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  /** M4: upload a recording as the raw body; the server picks the STT provider */
+  transcribe: (audio: Blob, query: TranscribeQuery) => {
+    const qs = new URLSearchParams(
+      Object.entries(query).filter((e): e is [string, string] => typeof e[1] === 'string'),
+    ).toString();
+    return request<TranscribeResult>(`/api/transcribe${qs ? `?${qs}` : ''}`, {
+      method: 'POST',
+      headers: { 'Content-Type': audio.type || 'audio/webm' },
+      body: audio,
+    });
+  },
   health: () => request<{ ok: boolean }>('/api/health'),
   projects: () => request<Project[]>('/api/projects'),
   addProject: (name: string, path: string) =>

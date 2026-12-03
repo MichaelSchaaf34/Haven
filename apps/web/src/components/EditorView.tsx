@@ -237,6 +237,7 @@ export function EditorView(props: Props) {
         running={props.agent.running}
         modelName={props.modelName}
         activeFile={props.activeFile}
+        projectId={props.project?.id ?? null}
         onSend={props.agent.send}
         onAbort={props.agent.abort}
       />

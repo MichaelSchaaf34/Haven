@@ -68,6 +68,12 @@ fixed, pointer-events none.
   ok moss · dim iron-400.
 - **Attribution rule:** human = steel-blue, agent = ember, everywhere.
 
+## Voice dictation
+- Mic sits left of Send. Idle: outlined mic. Recording: ember-glow pill `■ 0:07 ▁▃▅` + ✕
+  discard, and the whole composer box glows ember. Transcribing: blinking `◌ transcribing`.
+- Text is appended to the draft, never auto-sent. Desktop: hold Ctrl+Shift+Space; Esc discards.
+- Touch: tap to start / tap to stop (no press-and-hold: phones use long-press for menus).
+
 ## Touch & small screens
 - **Phone (≤760px):** one panel at a time — Files · Code · Preview · Agent · Term — switched
   by a bottom nav (58px, thumb zone, ember top-bar on the active item, clears the iPhone home

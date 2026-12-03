@@ -54,7 +54,10 @@ haven/
   streaming tool calls over one WS channel per session, abort
 - **M5 model selection** — ✅ ModelProfile CRUD (⚙ Manage models…), per-session picker,
   providers: OpenRouter / Ollama (local) / OpenAI / Anthropic / custom OpenAI-compatible
-- **M4, M6+** — voice & attachments, git panel, harness adapters, MCP server, hardening
+- **M4 voice** — ✅ dictation: mic button / hold Ctrl+Shift+Space → OpenAI (or Groq) speech-to-text,
+  biased toward names in your code. Needs `OPENAI_API_KEY` (or `GROQ_API_KEY`) in `.env`.
+  Works on localhost; phones need HTTPS (see ROADMAP M4)
+- **M4 attachments, M6+** — file/image drop, git panel, harness adapters, MCP server, hardening
 
 Security prototype notes: every file tool resolves inside the active project root
 (`..`, absolute and symlink escapes rejected — tested); secrets only via `.env`;

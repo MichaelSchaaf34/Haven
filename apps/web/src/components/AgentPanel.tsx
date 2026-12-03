@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatBlock, ChatMsg } from '../hooks/useAgentSocket';
+import { useDictation } from '../hooks/useDictation';
+import { appendDictation } from '../lib/dictation';
+import { HOLD_TO_TALK, HOLD_TO_TALK_LABEL, VoiceInput } from './VoiceInput';
 import { usePersistentState } from '../hooks/usePersistentState';
 import { usePinchZoom } from '../hooks/usePinchZoom';
 import { PANEL_ZOOM } from '../lib/zoom';
@@ -9,6 +12,7 @@ interface Props {
   running: boolean;
   modelName: string;
   activeFile: string | null;
+  projectId: string | null;
   onSend: (prompt: string) => void;
   onAbort: () => void;
 }
@@ -17,6 +21,68 @@ interface Props {
 export function AgentPanel(props: Props) {
   const [draft, setDraft] = useState('');
   const chatRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // M4 voice: spoken text lands in the draft for a look-over, never auto-sends
+  // (speech-to-text can still mishear a name; one glance is cheaper than a
+  // wrong agent run)
+  const dictation = useDictation({
+    projectId: props.projectId,
+    activeFile: props.activeFile,
+    onText: (text) => {
+      setDraft((d) => appendDictation(d, text));
+      // focus for a quick edit on desktop; on touch it would pop the keyboard
+      // over the text you want to read
+      if (window.matchMedia('(pointer: fine)').matches) {
+        requestAnimationFrame(() => {
+          const el = inputRef.current;
+          if (!el) return;
+          el.focus();
+          el.setSelectionRange(el.value.length, el.value.length);
+        });
+      }
+    },
+  });
+
+  // Desktop hold-to-talk: hold Ctrl+Shift+Space, release to transcribe. Esc discards.
+  const viaHotkey = useRef(false);
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'Escape' && dictation.state === 'recording') {
+        viaHotkey.current = false;
+        dictation.cancel();
+        return;
+      }
+      if (e.repeat || e.code !== HOLD_TO_TALK.code || !e.ctrlKey || !e.shiftKey) return;
+      e.preventDefault();
+      if (dictation.state === 'idle') {
+        viaHotkey.current = true;
+        void dictation.start();
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (!viaHotkey.current) return;
+      if (e.code === HOLD_TO_TALK.code || e.key === 'Control' || e.key === 'Shift') {
+        viaHotkey.current = false;
+        void dictation.stop();
+      }
+    };
+    // alt-tabbing away while holding means we never see the keyup
+    const blur = () => {
+      if (viaHotkey.current) {
+        viaHotkey.current = false;
+        void dictation.stop();
+      }
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, [dictation]);
   // pinch the conversation to make it bigger/smaller (composer stays put)
   const [zoom, setZoom] = usePersistentState('haven.zoom.agent', 1);
   usePinchZoom(chatRef, { value: zoom, onChange: setZoom, range: PANEL_ZOOM });
@@ -79,9 +145,16 @@ export function AgentPanel(props: Props) {
       </div>
 
       <div className="composer">
-        <div className="box">
+        <div className={`box ${dictation.state === 'recording' ? 'listening' : ''}`}>
           <textarea
-            placeholder="Ask the agent… (Enter to send, Shift+Enter for newline)"
+            ref={inputRef}
+            placeholder={
+              dictation.state === 'recording'
+                ? 'Listening… tap ■ when you’re done'
+                : dictation.state === 'transcribing'
+                  ? 'Transcribing…'
+                  : `Ask the agent… (Enter to send · hold ${HOLD_TO_TALK_LABEL} to talk)`
+            }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -93,6 +166,13 @@ export function AgentPanel(props: Props) {
           />
           <div className="row">
             {props.activeFile && <span className="ctx-chip">@ {props.activeFile}</span>}
+            <VoiceInput
+              state={dictation.state}
+              elapsed={dictation.elapsed}
+              getLevel={dictation.getLevel}
+              onToggle={dictation.toggle}
+              onCancel={dictation.cancel}
+            />
             {props.running ? (
               <button className="send abort" onClick={props.onAbort}>
                 Abort ✕
@@ -104,6 +184,12 @@ export function AgentPanel(props: Props) {
             )}
           </div>
         </div>
+        {dictation.error && (
+          <div className="voice-error" role="alert">
+            <span>{dictation.error}</span>
+            <button onClick={dictation.clearError} aria-label="Dismiss">✕</button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -44,8 +44,12 @@ A milestone is DONE only when all boxes are checked, tests pass, and the demo wo
 - **Demo:** "add a badge to the README" → watch tools fire → file changed on disk.
 
 ## M4 — Voice & file import
-- [ ] Push-to-talk: hold hotkey → MediaRecorder captures → release → text in prompt box
-- [ ] Server `Transcriber` interface; Whisper-class API provider + Web Speech fallback
+- [x] Push-to-talk: hold Ctrl+Shift+Space → MediaRecorder captures → release → text in prompt box
+      (plus a tap-to-toggle mic button for touch, live level meter, Esc to discard)
+- [x] Server `Transcriber` interface; OpenAI (gpt-4o-transcribe, accuracy first) + Groq
+      Whisper large-v3 backup; vocabulary hint from the open file + project names
+      *(Web Speech fallback dropped: its accuracy on code words is too poor to be worth it)*
+- [ ] Voice on phones over the network: needs HTTPS (Tailscale serve, or mkcert)
 - [ ] Drag-drop / file-picker upload → Attachment table + storage
 - [ ] Images flow into model context (multimodal); text files extracted into context
 - [ ] Optional "copy file into repo" action

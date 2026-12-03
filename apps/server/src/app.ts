@@ -12,9 +12,11 @@ import {
   CreateProjectSchema,
   CreateSessionSchema,
   FileQuerySchema,
+  TranscribeQuerySchema,
   UpsertModelProfileSchema,
   WsClientMessageSchema,
   type DirListing,
+  type TranscribeResult,
   type WsServerMessage,
 } from '@haven/shared';
 import { createAuth } from './auth/auth';
@@ -23,7 +25,12 @@ import { config } from './config';
 import { createDb, schema, type Db } from './db/client';
 import { SessionManager } from './agent/session-manager';
 import { GitService } from './services/git';
+import { createTranscriber, TranscribeError, type Transcriber } from './services/transcribe';
+import { buildVocabularyPrompt } from './services/vocabulary';
 import { buildTree, readProjectFile } from './services/workspace';
+
+/** OpenAI's upload limit; ~10+ minutes of compressed speech, far past any prompt. */
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -37,9 +44,16 @@ declare module 'fastify' {
  * whole HTTP surface up in-process with an isolated database.
  */
 export async function buildApp(
-  opts: { db?: Db; otpSink?: (email: string, otp: string) => void } = {},
+  opts: {
+    db?: Db;
+    otpSink?: (email: string, otp: string) => void;
+    /** tests inject a fake; undefined = build from .env, null = "no key configured" */
+    transcriber?: Transcriber | null;
+  } = {},
 ) {
   const db = opts.db ?? createDb();
+  const transcriber =
+    opts.transcriber !== undefined ? opts.transcriber : createTranscriber(config.transcribe);
   const auth = createAuth(db, opts.otpSink);
   const sessions = new SessionManager(db);
 
@@ -204,6 +218,81 @@ export async function buildApp(
         .send({ error: err instanceof Error ? err.message : 'cannot read file' });
     }
   });
+
+  // ---- voice dictation (M4) ---------------------------------------------------
+  // Raw audio in the body (no multipart): the browser just POSTs the Blob that
+  // MediaRecorder produced. Buffer it, add the vocabulary hint, hand it to the
+  // provider, return text. Nothing is stored: audio lives only for this request.
+  app.addContentTypeParser(
+    /^(audio|video)\//,
+    { parseAs: 'buffer', bodyLimit: MAX_AUDIO_BYTES },
+    (_req, body, done) => done(null, body),
+  );
+
+  app.post(
+    '/api/transcribe',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      if (!transcriber) {
+        return reply.code(503).send({
+          error:
+            'Voice needs a speech-to-text key: add OPENAI_API_KEY (or GROQ_API_KEY) to .env and restart the server',
+        });
+      }
+      const q = TranscribeQuerySchema.safeParse(req.query);
+      if (!q.success) return reply.code(400).send({ error: q.error.issues });
+      const mimeType = req.headers['content-type'] ?? '';
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return reply.code(400).send({ error: 'send the recording as the body with an audio/* Content-Type' });
+      }
+      // under ~1KB is a click, not speech: skip the paid call
+      if (req.body.length < 1024) return reply.code(400).send({ error: 'recording too short' });
+
+      // vocabulary hint from the project the user is looking at (best effort:
+      // a missing project or unreadable file just means a weaker hint)
+      let prompt = '';
+      if (q.data.projectId) {
+        const project = getProject(q.data.projectId);
+        if (project && project.userId === req.userId) {
+          let activeFileSource: string | undefined;
+          if (q.data.activeFile) {
+            try {
+              activeFileSource = readProjectFile(project.path, q.data.activeFile);
+            } catch {
+              /* binary, too large, or escaped the root: ignore */
+            }
+          }
+          let tree;
+          try {
+            tree = buildTree(project.path);
+          } catch {
+            /* unreadable project dir */
+          }
+          prompt = buildVocabularyPrompt({ projectName: project.name, activeFileSource, tree });
+        }
+      }
+
+      const started = Date.now();
+      try {
+        const text = await transcriber.transcribe({
+          audio: req.body,
+          mimeType,
+          prompt: prompt || undefined,
+          language: q.data.language,
+        });
+        const result: TranscribeResult = {
+          text,
+          provider: transcriber.provider,
+          model: transcriber.model,
+          ms: Date.now() - started,
+        };
+        return result;
+      } catch (err) {
+        if (err instanceof TranscribeError) return reply.code(err.status).send({ error: err.message });
+        throw err;
+      }
+    },
+  );
 
   // ---- sessions --------------------------------------------------------------
   app.get('/api/sessions', async (req, reply) => {
