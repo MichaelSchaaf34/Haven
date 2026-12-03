@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import type { GitStatus, ModelProfile, Project } from '@haven/shared';
 import { EditorView } from './components/EditorView';
 import { LoginScreen } from './components/LoginScreen';
+import { MobileNav, type MobilePane } from './components/MobileNav';
 import { ModelManager } from './components/ModelManager';
 import { ProjectPicker } from './components/ProjectPicker';
 import { StatusBar } from './components/StatusBar';
 import { TerminalsView } from './components/TerminalsView';
 import { TopBar, type ViewName } from './components/TopBar';
 import { useAgentSocket, type ChatMsg } from './hooks/useAgentSocket';
+import { MOBILE_QUERY, useMediaQuery } from './hooks/useMediaQuery';
 import { api } from './lib/api';
 import { authClient } from './lib/auth-client';
 import { dbMessagesToChat, totalTokens } from './lib/chat';
@@ -39,6 +41,10 @@ export default function App() {
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // phone layout: one pane at a time + bottom nav (see MobileNav)
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const [mobilePane, setMobilePane] = useState<MobilePane>('files');
+  const [openTabs, setOpenTabs] = useState(0);
 
   const agent = useAgentSocket(session?.id ?? null, session?.seed);
 
@@ -193,6 +199,11 @@ export default function App() {
       {view === 'editor' ? (
         <>
           <EditorView
+            onFontSize={setFontSize}
+            isMobile={isMobile}
+            mobilePane={mobilePane}
+            onMobilePane={setMobilePane}
+            onTabsCount={setOpenTabs}
             project={project}
             onAddProject={addProject}
             fontSize={fontSize}
@@ -202,7 +213,7 @@ export default function App() {
             activeFile={activeFile}
             onActiveFile={setActiveFile}
           />
-          <StatusBar
+          {!isMobile && <StatusBar
             git={git}
             agentRunning={agent.running}
             wsConnected={agent.connected}
@@ -210,10 +221,23 @@ export default function App() {
             fontSize={fontSize}
             onZoom={(d) => setFontSize((s) => Math.min(20, Math.max(10, s + d)))}
             cursor={cursor}
-          />
+          />}
         </>
       ) : (
         <TerminalsView />
+      )}
+
+      {isMobile && (
+        <MobileNav
+          pane={view === 'terminals' ? 'terminals' : mobilePane}
+          onPane={(p) => {
+            if (p === 'terminals') return setView('terminals');
+            setView('editor');
+            setMobilePane(p);
+          }}
+          agentRunning={agent.running}
+          openTabs={openTabs}
+        />
       )}
 
       {pickerOpen && <ProjectPicker onPick={onPickFolder} onClose={() => setPickerOpen(false)} />}

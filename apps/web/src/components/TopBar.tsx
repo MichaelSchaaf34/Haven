@@ -74,7 +74,7 @@ export function TopBar(props: Props) {
     <div className="topbar" ref={rootRef}>
       <div className="logo">
         <span className="spark" />
-        HAVEN
+        <span className="logo-text">HAVEN</span>
       </div>
 
       <div
@@ -115,6 +115,13 @@ export function TopBar(props: Props) {
                 <div className="m-name" style={{ color: 'var(--ember-hot)' }}>
                   + Add project by path…
                 </div>
+              </div>
+            </div>
+            {/* phones hide the user chip to save room; sign-out lives here instead */}
+            <div className="model-item mobile-only" onClick={props.onSignOut}>
+              <div>
+                <div className="m-name">⏻ Sign out</div>
+                <div className="m-meta">{props.userName}</div>
               </div>
             </div>
           </div>
@@ -194,13 +201,13 @@ export function TopBar(props: Props) {
         onClick={props.onSignOut}
       >
         <span className="dot" />
-        {props.userName}
+        <span className="user-name">{props.userName}</span>
         <span className="out">⏻</span>
       </div>
 
       <button className={`push-btn ${pushState}`} onClick={doPush}>
         <span>{pushState === 'pushed' ? '✓' : pushState === 'pushing' ? '◌' : '⇪'}</span>
-        <span>
+        <span className="push-label">
           {pushState === 'pushing'
             ? `Pushing${'.'.repeat(dots)}`
             : pushState === 'pushed'

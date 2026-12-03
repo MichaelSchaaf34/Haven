@@ -5,15 +5,19 @@ interface Props {
   nodes: TreeNode[];
   activePath: string | null;
   onOpenFile: (node: TreeNode) => void;
+  /** pinch zoom factor; applied INSIDE the scroll box so scrolling still works */
+  zoom?: number;
 }
 
 /** Recursive file tree, Cursor-style: dirs toggle, files open in a tab. */
-export function FileTree({ nodes, activePath, onOpenFile }: Props) {
+export function FileTree({ nodes, activePath, onOpenFile, zoom = 1 }: Props) {
   return (
     <div className="tree">
-      {nodes.map((n) => (
-        <TreeRow key={n.path} node={n} depth={0} activePath={activePath} onOpenFile={onOpenFile} />
-      ))}
+      <div style={{ zoom }}>
+        {nodes.map((n) => (
+          <TreeRow key={n.path} node={n} depth={0} activePath={activePath} onOpenFile={onOpenFile} />
+        ))}
+      </div>
     </div>
   );
 }

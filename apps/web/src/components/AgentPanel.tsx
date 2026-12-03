@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatBlock, ChatMsg } from '../hooks/useAgentSocket';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { usePinchZoom } from '../hooks/usePinchZoom';
+import { PANEL_ZOOM } from '../lib/zoom';
 
 interface Props {
   messages: ChatMsg[];
@@ -14,6 +17,9 @@ interface Props {
 export function AgentPanel(props: Props) {
   const [draft, setDraft] = useState('');
   const chatRef = useRef<HTMLDivElement>(null);
+  // pinch the conversation to make it bigger/smaller (composer stays put)
+  const [zoom, setZoom] = usePersistentState('haven.zoom.agent', 1);
+  usePinchZoom(chatRef, { value: zoom, onChange: setZoom, range: PANEL_ZOOM });
 
   // keep the newest tokens in view while streaming
   useEffect(() => {
@@ -42,6 +48,7 @@ export function AgentPanel(props: Props) {
       </div>
 
       <div className="chat" ref={chatRef}>
+        <div className="chat-zoom" style={{ zoom }}>
         {props.messages.length === 0 && (
           <div className="msg agent">
             <div className="who">◆ Haven</div>
@@ -68,6 +75,7 @@ export function AgentPanel(props: Props) {
             ))}
           </div>
         ))}
+        </div>
       </div>
 
       <div className="composer">

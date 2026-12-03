@@ -5,8 +5,13 @@ import type { Project, TreeNode } from '@haven/shared';
 import { api } from '../lib/api';
 import { languageForFile } from '../lib/format';
 import type { ChatMsg } from '../hooks/useAgentSocket';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { usePinchZoom } from '../hooks/usePinchZoom';
+import { FONT_ZOOM, PANEL_ZOOM } from '../lib/zoom';
 import { AgentPanel } from './AgentPanel';
 import { FileTree } from './FileTree';
+import type { MobilePane } from './MobileNav';
+import { PreviewPanel } from './PreviewPanel';
 
 interface OpenFile {
   path: string;
@@ -18,6 +23,7 @@ interface Props {
   project: Project | null;
   onAddProject: () => void;
   fontSize: number;
+  onFontSize: (px: number) => void;
   onCursor: (line: number, col: number) => void;
   agent: {
     messages: ChatMsg[];
@@ -28,6 +34,11 @@ interface Props {
   modelName: string;
   activeFile: string | null;
   onActiveFile: (path: string | null) => void;
+  /** phone layout: one pane at a time, chosen by the bottom nav */
+  isMobile: boolean;
+  mobilePane: MobilePane;
+  onMobilePane: (p: MobilePane) => void;
+  onTabsCount: (n: number) => void;
 }
 
 const SIDEBAR = { min: 160, max: 480, def: 240 };
@@ -38,6 +49,19 @@ export function EditorView(props: Props) {
   const [tabs, setTabs] = useState<OpenFile[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  // desktop: the center column flips between code and the live preview
+  const [centerMode, setCenterMode] = usePersistentState<'code' | 'preview'>('haven.center', 'code');
+  const showPreview = props.isMobile ? props.mobilePane === 'preview' : centerMode === 'preview';
+
+  // pinch-to-zoom, per panel: each one remembers its own size
+  const [treeZoom, setTreeZoom] = usePersistentState('haven.zoom.tree', 1);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const editorHostRef = useRef<HTMLDivElement>(null);
+  usePinchZoom(sidebarRef, { value: treeZoom, onChange: setTreeZoom, range: PANEL_ZOOM });
+  // the editor's zoom IS its font size, shared with the status bar A−/A+
+  usePinchZoom(editorHostRef, { value: props.fontSize, onChange: props.onFontSize, range: FONT_ZOOM });
+
+  useEffect(() => props.onTabsCount(tabs.length), [tabs.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshTree = useCallback(() => {
     if (!props.project) return setTree([]);
@@ -65,6 +89,9 @@ export function EditorView(props: Props) {
     }
     setActive(node.path);
     props.onActiveFile(node.path);
+    // opening a file means you want to read it: jump to the code
+    if (props.isMobile) props.onMobilePane('code');
+    else setCenterMode('code');
   };
 
   const closeTab = (path: string) => {
@@ -87,8 +114,8 @@ export function EditorView(props: Props) {
   };
 
   return (
-    <div className="main">
-      <div className="sidebar">
+    <div className={`main ${props.isMobile ? `mobile pane-${props.mobilePane}` : ''}`}>
+      <div className="sidebar" ref={sidebarRef}>
         <div className="panel-header">
           Workspace
           <div className="actions">
@@ -97,7 +124,7 @@ export function EditorView(props: Props) {
           </div>
         </div>
         {props.project ? (
-          <FileTree nodes={tree} activePath={active} onOpenFile={openFile} />
+          <FileTree nodes={tree} activePath={active} onOpenFile={openFile} zoom={treeZoom} />
         ) : (
           <div className="tree-empty">
             No project open.
@@ -111,8 +138,14 @@ export function EditorView(props: Props) {
 
       <PanelResizer cssVar="--sidebar-w" dir={1} {...SIDEBAR} />
 
-      <div className="editor-col">
+      <div className={`editor-col ${showPreview ? 'show-preview' : ''}`}>
         <div className="tabs">
+          {!props.isMobile && (
+            <div className="center-toggle">
+              <button className={!showPreview ? 'on' : ''} onClick={() => setCenterMode('code')}>Code</button>
+              <button className={showPreview ? 'on' : ''} onClick={() => setCenterMode('preview')}>Preview</button>
+            </div>
+          )}
           {tabs.map((t) => (
             <div
               key={t.path}
@@ -135,7 +168,11 @@ export function EditorView(props: Props) {
             </div>
           ))}
         </div>
-        <div className="editor-host">
+        {/* Preview stays mounted (just hidden) so the page keeps its state while you flip back to code */}
+        <div className="preview-host">
+          <PreviewPanel projectId={props.project?.id ?? null} />
+        </div>
+        <div className="editor-host" ref={editorHostRef}>
           {activeTab ? (
             <Editor
               path={activeTab.path}
@@ -172,7 +209,13 @@ export function EditorView(props: Props) {
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,
                 renderLineHighlight: 'all',
-                mouseWheelZoom: true,
+                // off: Ctrl+wheel / pinch go through usePinchZoom so the
+                // status bar's font size stays the single source of truth
+                mouseWheelZoom: false,
+                // phones: wrap long lines instead of sideways scrolling, slimmer gutter
+                wordWrap: props.isMobile ? 'on' : 'off',
+                lineNumbersMinChars: props.isMobile ? 3 : 5,
+                folding: !props.isMobile,
               }}
             />
           ) : (
@@ -181,7 +224,7 @@ export function EditorView(props: Props) {
                 <span className="spark" style={{ width: 10, height: 10, background: 'var(--ember)', clipPath: 'polygon(50% 0%, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0% 50%, 35% 35%)' }} />
                 HAVEN
               </div>
-              <div>open a file from the workspace tree</div>
+              <div>open a file from the {props.isMobile ? 'Files tab' : 'workspace tree'}</div>
             </div>
           )}
         </div>

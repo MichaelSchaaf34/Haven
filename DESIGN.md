@@ -68,6 +68,23 @@ fixed, pointer-events none.
   ok moss · dim iron-400.
 - **Attribution rule:** human = steel-blue, agent = ember, everywhere.
 
+## Touch & small screens
+- **Phone (≤760px):** one panel at a time — Files · Code · Preview · Agent · Term — switched
+  by a bottom nav (58px, thumb zone, ember top-bar on the active item, clears the iPhone home
+  bar via `safe-area-inset-bottom`). All panes stay mounted; switching never reloads.
+  Opening a file jumps to Code. Top bar collapses to spark · project · model · Push icon;
+  sign-out moves into the project menu. Status bar hidden.
+- **Tablet (761–1100px):** same three columns with narrower defaults (200 / 320).
+- **Coarse pointers (any finger device):** grab zones ≥30px around seams, rows ≥36px,
+  tab ✕ always visible (no hover on touch).
+- **Pinch to zoom, per panel:** file tree, editor, agent chat and preview each zoom on their
+  own (two-finger pinch, or Ctrl+scroll / trackpad pinch). The editor's zoom *is* its font
+  size (10–20px, synced with A−/A+); other panels scale 60–200%. Sizes persist.
+- **Preview panel:** center column toggles Code | Preview (desktop) or its own tab (phone).
+  Loads the project's dev server URL in an iframe at fit / tablet (820) / phone (390), with
+  zoom. Pinches landing on the iframe belong to the page inside it — pinch the stage margin
+  or use −/+.
+
 ## Interaction principles
 - Every drag affordance announces itself with an ember glow on hover.
 - Destructive/expensive actions get one satisfying click, not ceremony (Push is the model).
