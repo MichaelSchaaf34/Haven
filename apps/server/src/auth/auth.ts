@@ -30,8 +30,10 @@ export function createAuth(db: Db, otpSink?: (email: string, otp: string) => voi
     baseURL: config.betterAuthUrl,
     secret: config.betterAuthSecret,
     // CSRF protection: Better Auth rejects state-changing requests whose
-    // Origin isn't trusted. The Vite dev server proxies to us from :5173.
-    trustedOrigins: ['http://localhost:5173', 'http://localhost:3001'],
+    // Origin isn't trusted. The Vite dev server proxies to us from :5173;
+    // HAVEN_PUBLIC_URL adds the addresses you reach Haven at remotely
+    // (your Tailscale HTTPS name), so signing in from your phone works.
+    trustedOrigins: ['http://localhost:5173', 'http://localhost:3001', ...config.publicUrls],
     database: drizzleAdapter(db, {
       provider: 'sqlite',
       schema: {

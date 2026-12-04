@@ -56,12 +56,14 @@ it must never know or care which engine produced them.
 - `pnpm test` — vitest, tests live next to source files
 - `pnpm db:generate` / `pnpm db:migrate` — drizzle-kit
 - `pnpm typecheck` — tsc --noEmit across workspaces
+- `pnpm remote` / `pnpm remote off` — share to own devices via `tailscale serve` (never `funnel`)
 
 ## Environment (.env — never commit; keep .env.example current)
 - `OPENROUTER_API_KEY`
 - `GITHUB_TOKEN` (PAT for Octokit until GitHub OAuth app exists)
 - `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`
 - `DATABASE_URL` (SQLite file path)
+- `HAVEN_PUBLIC_URL` (remote origins, e.g. the Tailscale https name; trusted for sign-in)
 
 ## Hard constraints & risks (do not ignore)
 - Verify Claude Code's ToS around third-party/embedded use BEFORE building the M7 adapter.

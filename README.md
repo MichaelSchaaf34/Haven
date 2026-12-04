@@ -29,6 +29,7 @@ politely tells you the key is missing.
 | `pnpm typecheck` | `tsc --noEmit` across workspaces |
 | `pnpm build` | production builds |
 | `pnpm db:generate` / `pnpm db:migrate` | drizzle-kit schema → SQL migrations |
+| `pnpm remote` / `pnpm remote off` | share Haven to your own devices over Tailscale HTTPS ([guide](docs/REMOTE-ACCESS.md)) |
 
 ## Layout
 
@@ -56,7 +57,7 @@ haven/
   providers: OpenRouter / Ollama (local) / OpenAI / Anthropic / custom OpenAI-compatible
 - **M4 voice** — ✅ dictation: mic button / hold Ctrl+Shift+Space → OpenAI (or Groq) speech-to-text,
   biased toward names in your code. Needs `OPENAI_API_KEY` (or `GROQ_API_KEY`) in `.env`.
-  Works on localhost; phones need HTTPS (see ROADMAP M4)
+  Works on localhost; on your phone via Tailscale HTTPS: `pnpm remote` ([guide](docs/REMOTE-ACCESS.md))
 - **M4 attachments, M6+** — file/image drop, git panel, harness adapters, MCP server, hardening
 
 Security prototype notes: every file tool resolves inside the active project root

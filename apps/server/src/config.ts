@@ -18,6 +18,12 @@ export const config = {
   ),
   openrouterApiKey: process.env.OPENROUTER_API_KEY ?? '',
   betterAuthUrl: process.env.BETTER_AUTH_URL ?? 'http://localhost:3001',
+  /**
+   * Extra addresses you open Haven from, e.g. your Tailscale HTTPS name
+   * (https://my-pc.tail1234.ts.net). Comma-separated. Sign-in only accepts
+   * requests from these + localhost (CSRF protection). See docs/REMOTE-ACCESS.md.
+   */
+  publicUrls: parseUrlList(process.env.HAVEN_PUBLIC_URL ?? ''),
   betterAuthSecret:
     process.env.BETTER_AUTH_SECRET ??
     // dev fallback so a fresh clone boots; anything real must set its own
@@ -39,6 +45,21 @@ export const config = {
     baseUrl: process.env.TRANSCRIBE_BASE_URL ?? '',
   },
 };
+
+/** "https://a.ts.net/, https://b" → ["https://a.ts.net", "https://b"] (origins only, junk dropped) */
+export function parseUrlList(raw: string): string[] {
+  const out: string[] = [];
+  for (const part of raw.split(',')) {
+    const s = part.trim();
+    if (!s) continue;
+    try {
+      out.push(new URL(s).origin);
+    } catch {
+      console.warn(`[haven] ignoring HAVEN_PUBLIC_URL entry that isn't a URL: ${s}`);
+    }
+  }
+  return out;
+}
 
 export function hasModelKey(): boolean {
   return config.openrouterApiKey.length > 0;

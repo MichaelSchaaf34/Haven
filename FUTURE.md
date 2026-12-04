@@ -20,7 +20,8 @@ only after M9 ships (or by deliberate decision, updating BLUEPRINT.md at the sam
 - Code indexing / RAG for very large repos (beyond agentic grep)
 - PR review UI: open PRs, inline comments, request agent fixes
 - Usage & cost dashboard per model/session
-- Remote mode hardening: host the server, connect from anywhere (Tailscale)
+- Remote mode hardening: host the server, connect from anywhere (Tailscale *access* shipped via
+  `pnpm remote`; still parked: hosted server, production build served by Fastify, per-device auth)
 - Mobile-friendly PWA layout — *layout itself shipped (bottom-nav phone mode, pinch zoom,
   preview panel); still parked: installable PWA manifest + offline shell*
 - **Touch-first dockable workspace (Michael's big one — promote after M6/M9).** Every panel

@@ -49,7 +49,8 @@ A milestone is DONE only when all boxes are checked, tests pass, and the demo wo
 - [x] Server `Transcriber` interface; OpenAI (gpt-4o-transcribe, accuracy first) + Groq
       Whisper large-v3 backup; vocabulary hint from the open file + project names
       *(Web Speech fallback dropped: its accuracy on code words is too poor to be worth it)*
-- [ ] Voice on phones over the network: needs HTTPS (Tailscale serve, or mkcert)
+- [x] Voice on phones over the network: Tailscale HTTPS via `pnpm remote`
+      (docs/REMOTE-ACCESS.md) — verified in a simulated tailnet; confirm on a real iPhone
 - [ ] Drag-drop / file-picker upload → Attachment table + storage
 - [ ] Images flow into model context (multimodal); text files extracted into context
 - [ ] Optional "copy file into repo" action
